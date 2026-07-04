@@ -110,7 +110,7 @@ export function useScan(context: ScanContext | null) {
         return {
           ok: true,
           kind: "ended",
-          message: `Trip ended${fare != null ? ` — Rs ${fare}` : ""}.`,
+          message: `Trip ended${fare != null ? ` — NPR ${fare}` : ""}.`,
           fare,
         };
       } catch (error) {
@@ -163,7 +163,7 @@ export function useScan(context: ScanContext | null) {
         return {
           ok: true,
           kind: "queued",
-          message: `Boarding queued offline — Rs ${context!.fareNpr} reserved from pass.`,
+          message: `Boarding queued offline — NPR ${context!.fareNpr} reserved from pass.`,
         };
       }
     },

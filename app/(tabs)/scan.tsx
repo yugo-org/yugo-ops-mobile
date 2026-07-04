@@ -11,6 +11,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { ScreenContainer } from "@/components/screen-container";
@@ -28,6 +29,9 @@ import { useScan, type ScanMode, type ScanResult } from "@/hooks/use-scan";
 export default function ScanScreen() {
   const colors = useColors();
   const router = useRouter();
+  const { width } = useWindowDimensions();
+  const isSmallScreen = width < 480;
+  const horizontalPadding = isSmallScreen ? 16 : 24;
   const [permission, requestPermission] = useCameraPermissions();
   const { assignment } = useCurrentAssignment();
   const { device } = useVehicleDevice(assignment?.vehicle.vehicleId);
@@ -80,18 +84,23 @@ export default function ScanScreen() {
   );
 
   const styles = StyleSheet.create({
-    content: { flex: 1, padding: 16, gap: 16 },
-    modeRow: { flexDirection: "row", gap: 12 },
+    content: {
+      flex: 1,
+      paddingHorizontal: horizontalPadding,
+      paddingVertical: isSmallScreen ? 12 : 16,
+      gap: isSmallScreen ? 12 : 16,
+    },
+    modeRow: { flexDirection: "row", gap: isSmallScreen ? 8 : 12 },
     modeButton: {
       flex: 1,
-      minHeight: 64,
+      minHeight: isSmallScreen ? 56 : 64,
       borderRadius: 14,
       alignItems: "center",
       justifyContent: "center",
       gap: 4,
       borderWidth: 2,
     },
-    modeLabel: { fontSize: 16, fontWeight: "800" },
+    modeLabel: { fontSize: isSmallScreen ? 14 : 16, fontWeight: "800" },
     cameraWrap: {
       flex: 1,
       borderRadius: 20,
@@ -105,8 +114,8 @@ export default function ScanScreen() {
       justifyContent: "center",
     },
     frame: {
-      width: 220,
-      height: 220,
+      width: isSmallScreen ? Math.min(200, width - 120) : 240,
+      height: isSmallScreen ? Math.min(200, width - 120) : 240,
       borderWidth: 3,
       borderColor: "rgba(255,255,255,0.9)",
       borderRadius: 24,
@@ -134,11 +143,20 @@ export default function ScanScreen() {
       alignItems: "center",
       gap: 10,
     },
-    bannerText: { flex: 1, color: "#FFFFFF", fontSize: 15, fontWeight: "700" },
+    bannerText: {
+      flex: 1,
+      color: "#FFFFFF",
+      fontSize: isSmallScreen ? 13 : 15,
+      fontWeight: "700",
+    },
     statusRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-    statusText: { fontSize: 12, color: colors.muted },
+    statusText: { fontSize: isSmallScreen ? 11 : 12, color: colors.muted, flexShrink: 1 },
     manualLink: { paddingVertical: 8 },
-    manualLinkText: { fontSize: 13, fontWeight: "600", color: colors.primary },
+    manualLinkText: {
+      fontSize: isSmallScreen ? 12 : 13,
+      fontWeight: "600",
+      color: colors.primary,
+    },
     manualRow: { flexDirection: "row", gap: 8 },
     manualInput: {
       flex: 1,

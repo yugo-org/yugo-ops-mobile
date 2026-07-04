@@ -1,20 +1,20 @@
-import { MaterialIcons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import { useState } from "react";
 import {
-  ActivityIndicator,
-  Alert,
-  Pressable,
-  RefreshControl,
   ScrollView,
-  StyleSheet,
   Text,
   View,
+  StyleSheet,
+  Pressable,
+  useWindowDimensions,
+  RefreshControl,
+  ActivityIndicator,
+  Alert,
 } from "react-native";
-import { Card } from "@/components/ui/card";
-import { PositionsMap } from "@/components/positions-map";
+import { useRouter } from "expo-router";
+import { useState } from "react";
 import { ScreenContainer } from "@/components/screen-container";
+import { PositionsMap } from "@/components/positions-map";
 import { useColors } from "@/hooks/use-colors";
+import { useAuthStore } from "@/lib/stores/auth-store";
 import {
   useCurrentAssignment,
   useRouteStops,
@@ -23,7 +23,17 @@ import {
 import { useActiveRun, useEndRun, useStartRun } from "@/hooks/queries/use-vehicle-trip";
 import { useRouteBusPositions } from "@/hooks/queries/use-tracking";
 import { useOfflineSync } from "@/hooks/use-offline-sync";
-import { useAuthStore } from "@/lib/stores/auth-store";
+import { MaterialIcons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
+
+function getInitials(fullName: string): string {
+  return fullName
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0].toUpperCase())
+    .join("");
+}
 
 function formatTime(iso: string | null | undefined): string {
   if (!iso) return "—";
@@ -34,19 +44,28 @@ export default function DutyScreen() {
   const colors = useColors();
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
-  const { assignment, isLoading, refetch, isRefetching } = useCurrentAssignment();
+  const { assignment, isLoading, refetch } = useCurrentAssignment();
   const { device } = useVehicleDevice(assignment?.vehicle.vehicleId);
   const stopsQuery = useRouteStops(assignment?.route.routeId);
   const { activeRun } = useActiveRun();
   const startRun = useStartRun();
   const endRun = useEndRun();
-  const { online, taps } = useOfflineSync();
+  const { online, taps, syncing } = useOfflineSync();
   const positionsQuery = useRouteBusPositions(assignment?.route.routeId, {
     poll: Boolean(activeRun),
   });
-  const [ending, setEnding] = useState(false);
+  const { width } = useWindowDimensions();
+  const [refreshing, setRefreshing] = useState(false);
 
+  const isSmallScreen = width < 480;
+  const horizontalPadding = isSmallScreen ? 16 : 24;
   const onDuty = Boolean(activeRun);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await Promise.all([refetch(), positionsQuery.refetch()]);
+    setRefreshing(false);
+  };
 
   const handleStart = () => {
     if (!assignment) return;
@@ -63,240 +82,448 @@ export default function DutyScreen() {
       {
         text: "End run",
         style: "destructive",
-        onPress: () => {
-          setEnding(true);
+        onPress: () =>
           endRun.mutate(
             { tripId: activeRun.tripId, vehicleId: activeRun.vehicleId },
             {
-              onSettled: () => setEnding(false),
               onError: (error) =>
                 Alert.alert(
                   "Could not end run",
                   error instanceof Error ? error.message : "Try again.",
                 ),
             },
-          );
-        },
+          ),
       },
     ]);
   };
 
   const styles = StyleSheet.create({
-    content: { padding: 16, gap: 16, paddingBottom: 32 },
-    headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-    greeting: { fontSize: 22, fontWeight: "700", color: colors.foreground },
-    subGreeting: { fontSize: 13, color: colors.muted, marginTop: 2 },
-    pill: {
+    header: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      marginBottom: isSmallScreen ? 16 : 24,
+      marginTop: 8,
+      paddingHorizontal: horizontalPadding,
+    },
+    greeting: {
+      fontSize: isSmallScreen ? 20 : 24,
+      fontWeight: "700",
+      color: colors.foreground,
+    },
+    subGreeting: {
+      fontSize: isSmallScreen ? 11 : 12,
+      color: colors.muted,
+      marginTop: 4,
+    },
+    headerRight: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+    },
+    onlineDot: {
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+    },
+    profileButton: {
+      width: isSmallScreen ? 40 : 44,
+      height: isSmallScreen ? 40 : 44,
+      borderRadius: isSmallScreen ? 20 : 22,
+      backgroundColor: colors.primary,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    profileInitials: {
+      fontSize: isSmallScreen ? 14 : 16,
+      fontWeight: "700",
+      color: colors.background,
+    },
+    assignmentCard: {
+      borderRadius: isSmallScreen ? 14 : 16,
+      padding: isSmallScreen ? 16 : 20,
+      marginBottom: isSmallScreen ? 16 : 24,
+      marginHorizontal: horizontalPadding,
+      overflow: "hidden",
+    },
+    assignmentLabel: {
+      fontSize: isSmallScreen ? 11 : 12,
+      fontWeight: "600",
+      color: colors.background,
+      opacity: 0.8,
+      marginBottom: 8,
+    },
+    assignmentRoute: {
+      fontSize: isSmallScreen ? 24 : 30,
+      fontWeight: "700",
+      color: colors.background,
+      marginBottom: 4,
+    },
+    assignmentMetaRow: {
       flexDirection: "row",
       alignItems: "center",
       gap: 6,
+      marginTop: 6,
+    },
+    assignmentMeta: {
+      fontSize: isSmallScreen ? 12 : 13,
+      color: colors.background,
+      opacity: 0.9,
+      flexShrink: 1,
+    },
+    runButtonRow: {
+      flexDirection: isSmallScreen ? "column" : "row",
+      gap: isSmallScreen ? 8 : 12,
+      marginTop: 16,
+    },
+    runButton: {
+      backgroundColor: colors.background,
+      paddingVertical: isSmallScreen ? 10 : 12,
+      paddingHorizontal: isSmallScreen ? 12 : 16,
+      borderRadius: 10,
+      flex: 1,
+      minHeight: 48,
+      flexDirection: "row",
+      gap: 8,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    runButtonText: {
+      fontWeight: "700",
+      fontSize: isSmallScreen ? 14 : 15,
+    },
+    dutyBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      alignSelf: "flex-start",
+      backgroundColor: "rgba(255,255,255,0.2)",
       paddingHorizontal: 10,
-      paddingVertical: 6,
+      paddingVertical: 4,
       borderRadius: 999,
+      marginBottom: 8,
+    },
+    dutyBadgeText: {
+      fontSize: 11,
+      fontWeight: "700",
+      color: colors.background,
+      letterSpacing: 0.5,
+    },
+    quickActionsGrid: {
+      flexDirection: "row",
+      gap: isSmallScreen ? 8 : 12,
+      marginBottom: isSmallScreen ? 16 : 24,
+      marginHorizontal: horizontalPadding,
+      flexWrap: "wrap",
+    },
+    quickActionButton: {
+      flex: isSmallScreen ? 0.47 : 0.48,
       backgroundColor: colors.surface,
+      borderRadius: isSmallScreen ? 10 : 12,
+      padding: isSmallScreen ? 12 : 16,
+      minHeight: 44,
+      alignItems: "center",
+      justifyContent: "center",
       borderWidth: 1,
       borderColor: colors.border,
     },
-    pillDot: { width: 8, height: 8, borderRadius: 4 },
-    pillText: { fontSize: 12, fontWeight: "600", color: colors.foreground },
-    sectionTitle: { fontSize: 15, fontWeight: "700", color: colors.foreground },
-    routeCode: {
-      fontSize: 13,
-      fontWeight: "800",
-      color: colors.primary,
-      letterSpacing: 1,
+    quickActionLabel: {
+      fontSize: isSmallScreen ? 10 : 11,
+      fontWeight: "600",
+      color: colors.foreground,
+      marginTop: isSmallScreen ? 6 : 8,
+      textAlign: "center",
     },
-    routeName: { fontSize: 18, fontWeight: "700", color: colors.foreground, marginTop: 2 },
-    metaRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 10 },
-    metaText: { fontSize: 13, color: colors.muted, flexShrink: 1 },
-    warnRow: {
+    quickActionBadge: {
+      position: "absolute",
+      top: 8,
+      right: 8,
+      minWidth: 18,
+      height: 18,
+      borderRadius: 9,
+      backgroundColor: colors.warning,
+      alignItems: "center",
+      justifyContent: "center",
+      paddingHorizontal: 4,
+    },
+    quickActionBadgeText: {
+      fontSize: 10,
+      fontWeight: "800",
+      color: "#FFFFFF",
+    },
+    sectionTitle: {
+      fontSize: isSmallScreen ? 14 : 16,
+      fontWeight: "700",
+      color: colors.foreground,
+      marginBottom: 12,
+      marginTop: 8,
+      paddingHorizontal: horizontalPadding,
+    },
+    mapContainer: {
+      marginHorizontal: horizontalPadding,
+      marginBottom: 24,
+    },
+    warnCard: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 8,
-      marginTop: 12,
-      padding: 10,
-      borderRadius: 10,
+      gap: 10,
+      marginHorizontal: horizontalPadding,
+      marginBottom: isSmallScreen ? 16 : 24,
+      padding: 12,
+      borderRadius: 12,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.warning,
     },
-    warnText: { flex: 1, fontSize: 12, color: colors.foreground },
-    runButton: {
-      minHeight: 56,
-      borderRadius: 14,
+    warnText: {
+      flex: 1,
+      fontSize: isSmallScreen ? 12 : 13,
+      color: colors.foreground,
+    },
+    emptyState: {
       alignItems: "center",
       justifyContent: "center",
-      flexDirection: "row",
-      gap: 10,
+      paddingVertical: 32,
+      paddingHorizontal: horizontalPadding,
     },
-    runButtonText: { fontSize: 17, fontWeight: "800", color: "#FFFFFF" },
-    emptyCard: { alignItems: "center", gap: 8, paddingVertical: 24 },
-    emptyTitle: { fontSize: 16, fontWeight: "700", color: colors.foreground },
-    emptyText: { fontSize: 13, color: colors.muted, textAlign: "center" },
-    scanShortcut: {
-      minHeight: 48,
-      borderRadius: 12,
-      borderWidth: 1.5,
-      borderColor: colors.primary,
-      alignItems: "center",
-      justifyContent: "center",
-      flexDirection: "row",
-      gap: 8,
+    emptyTitle: {
+      fontSize: isSmallScreen ? 14 : 16,
+      fontWeight: "600",
+      color: colors.foreground,
+      marginTop: 12,
+      marginBottom: 4,
     },
-    scanShortcutText: { fontSize: 15, fontWeight: "700", color: colors.primary },
-    queueNote: { fontSize: 12, color: colors.warning, textAlign: "center" },
+    emptyHint: {
+      fontSize: isSmallScreen ? 12 : 13,
+      color: colors.muted,
+      textAlign: "center",
+    },
   });
 
+  if (!user) {
+    return (
+      <ScreenContainer>
+        <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+          <ActivityIndicator size="large" color={colors.primary} />
+        </View>
+      </ScreenContainer>
+    );
+  }
+
   return (
-    <ScreenContainer>
+    <ScreenContainer containerClassName="bg-background">
       <ScrollView
-        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
-            refreshing={isRefetching}
-            onRefresh={() => void refetch()}
+            refreshing={refreshing}
+            onRefresh={onRefresh}
             tintColor={colors.primary}
+            progressBackgroundColor={colors.surface}
           />
         }
       >
-        <View style={styles.headerRow}>
+        {/* Header */}
+        <View style={styles.header}>
           <View>
-            <Text style={styles.greeting}>
-              Namaste, {user?.fullName?.split(" ")[0] ?? "Operator"}
-            </Text>
+            <Text style={styles.greeting}>Namaste, {user.fullName.split(" ")[0]}</Text>
             <Text style={styles.subGreeting}>
               {onDuty ? `On duty since ${formatTime(activeRun?.actualStart)}` : "Off duty"}
+              {!online ? " · Offline" : ""}
             </Text>
           </View>
-          <View style={styles.pill}>
+          <View style={styles.headerRight}>
             <View
-              style={[styles.pillDot, { backgroundColor: online ? colors.success : colors.error }]}
+              style={[styles.onlineDot, { backgroundColor: online ? colors.success : colors.error }]}
+              accessibilityLabel={online ? "Online" : "Offline"}
             />
-            <Text style={styles.pillText}>{online ? "Online" : "Offline"}</Text>
+            <Pressable
+              style={styles.profileButton}
+              onPress={() => router.push("/(tabs)/profile")}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Open profile"
+            >
+              <Text style={styles.profileInitials}>{getInitials(user.fullName)}</Text>
+            </Pressable>
           </View>
         </View>
 
-        {taps.length > 0 && (
-          <Text style={styles.queueNote}>
-            {taps.length} offline tap{taps.length > 1 ? "s" : ""} waiting to sync
-          </Text>
-        )}
-
+        {/* Assignment hero card */}
         {isLoading ? (
-          <Card>
-            <View style={styles.emptyCard}>
-              <ActivityIndicator color={colors.primary} />
-              <Text style={styles.emptyText}>Loading your assignment…</Text>
-            </View>
-          </Card>
+          <View style={styles.emptyState}>
+            <ActivityIndicator color={colors.primary} />
+            <Text style={styles.emptyHint}>Loading your assignment…</Text>
+          </View>
         ) : assignment ? (
-          <Card padding="lg">
-            <Text style={styles.routeCode}>{assignment.route.code}</Text>
-            <Text style={styles.routeName}>{assignment.route.name}</Text>
-            <View style={styles.metaRow}>
-              <MaterialIcons name="directions-bus" size={18} color={colors.muted} />
-              <Text style={styles.metaText}>
+          <LinearGradient
+            colors={[colors.primary, colors.primaryLight]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.assignmentCard}
+          >
+            {onDuty && (
+              <View style={styles.dutyBadge}>
+                <MaterialIcons name="play-arrow" size={14} color={colors.background} />
+                <Text style={styles.dutyBadgeText}>RUN IN PROGRESS</Text>
+              </View>
+            )}
+            <Text style={styles.assignmentLabel}>Today&apos;s Assignment</Text>
+            <Text style={styles.assignmentRoute}>
+              {assignment.route.code} · {assignment.route.name}
+            </Text>
+            <View style={styles.assignmentMetaRow}>
+              <MaterialIcons name="directions-bus" size={16} color={colors.background} />
+              <Text style={styles.assignmentMeta}>
                 {assignment.vehicle.registrationNumber}
                 {assignment.vehicle.capacity ? ` · ${assignment.vehicle.capacity} seats` : ""}
               </Text>
             </View>
-            <View style={styles.metaRow}>
-              <MaterialIcons name="schedule" size={18} color={colors.muted} />
-              <Text style={styles.metaText}>
+            <View style={styles.assignmentMetaRow}>
+              <MaterialIcons name="schedule" size={16} color={colors.background} />
+              <Text style={styles.assignmentMeta}>
                 Shift {formatTime(assignment.startTime)} – {formatTime(assignment.endTime)}
               </Text>
             </View>
-            {assignment.notes ? (
-              <View style={styles.metaRow}>
-                <MaterialIcons name="sticky-note-2" size={18} color={colors.muted} />
-                <Text style={styles.metaText}>{assignment.notes}</Text>
-              </View>
-            ) : null}
-            {!device && (
-              <View style={styles.warnRow}>
-                <MaterialIcons name="warning-amber" size={18} color={colors.warning} />
-                <Text style={styles.warnText}>
-                  This vehicle has no registered tap device — scans will be rejected. Contact your
-                  manager.
-                </Text>
+            <View style={styles.runButtonRow}>
+              {onDuty ? (
+                <Pressable
+                  style={styles.runButton}
+                  onPress={handleEnd}
+                  disabled={endRun.isPending}
+                  accessibilityRole="button"
+                  accessibilityLabel="End run"
+                >
+                  {endRun.isPending ? (
+                    <ActivityIndicator size="small" color={colors.error} />
+                  ) : (
+                    <MaterialIcons name="stop-circle" size={20} color={colors.error} />
+                  )}
+                  <Text style={[styles.runButtonText, { color: colors.error }]}>End Run</Text>
+                </Pressable>
+              ) : (
+                <Pressable
+                  style={styles.runButton}
+                  onPress={handleStart}
+                  disabled={startRun.isPending}
+                  accessibilityRole="button"
+                  accessibilityLabel="Start run"
+                >
+                  {startRun.isPending ? (
+                    <ActivityIndicator size="small" color={colors.primary} />
+                  ) : (
+                    <MaterialIcons name="play-circle" size={20} color={colors.primary} />
+                  )}
+                  <Text style={[styles.runButtonText, { color: colors.primary }]}>Start Run</Text>
+                </Pressable>
+              )}
+              {onDuty && (
+                <Pressable
+                  style={styles.runButton}
+                  onPress={() => router.push("/(tabs)/scan")}
+                  accessibilityRole="button"
+                  accessibilityLabel="Scan passenger"
+                >
+                  <MaterialIcons name="qr-code-scanner" size={20} color={colors.primary} />
+                  <Text style={[styles.runButtonText, { color: colors.primary }]}>Scan</Text>
+                </Pressable>
+              )}
+            </View>
+          </LinearGradient>
+        ) : (
+          <View style={styles.emptyState}>
+            <MaterialIcons name="event-busy" size={40} color={colors.muted} />
+            <Text style={styles.emptyTitle}>No assignment today</Text>
+            <Text style={styles.emptyHint}>
+              You have no vehicle or route assigned right now. Pull down to check again, or contact
+              your manager.
+            </Text>
+          </View>
+        )}
+
+        {/* Missing device warning */}
+        {assignment && !device && (
+          <View style={styles.warnCard}>
+            <MaterialIcons name="warning-amber" size={20} color={colors.warning} />
+            <Text style={styles.warnText}>
+              This vehicle has no registered tap device — scans will be rejected. Contact your
+              manager.
+            </Text>
+          </View>
+        )}
+
+        {/* Quick actions */}
+        <View style={styles.quickActionsGrid}>
+          <Pressable
+            style={styles.quickActionButton}
+            accessibilityRole="button"
+            onPress={() => router.push("/(tabs)/scan")}
+          >
+            <MaterialIcons
+              name="qr-code-scanner"
+              size={isSmallScreen ? 24 : 28}
+              color={colors.primary}
+            />
+            <Text style={styles.quickActionLabel}>Scan Passenger</Text>
+          </Pressable>
+          <Pressable
+            style={styles.quickActionButton}
+            accessibilityRole="button"
+            onPress={() => router.push("/(tabs)/trips")}
+          >
+            <MaterialIcons name="people" size={isSmallScreen ? 24 : 28} color={colors.primary} />
+            <Text style={styles.quickActionLabel}>On Board</Text>
+            {taps.length > 0 && (
+              <View style={styles.quickActionBadge}>
+                <Text style={styles.quickActionBadgeText}>{taps.length}</Text>
               </View>
             )}
-          </Card>
-        ) : (
-          <Card padding="lg">
-            <View style={styles.emptyCard}>
-              <MaterialIcons name="event-busy" size={40} color={colors.muted} />
-              <Text style={styles.emptyTitle}>No assignment today</Text>
-              <Text style={styles.emptyText}>
-                You have no vehicle or route assigned right now. Pull down to check again, or
-                contact your manager.
-              </Text>
-            </View>
-          </Card>
-        )}
-
-        {assignment &&
-          (onDuty ? (
-            <Pressable
-              onPress={handleEnd}
-              disabled={ending || endRun.isPending}
-              accessibilityRole="button"
-              accessibilityLabel="End run"
-              style={({ pressed }) => [
-                styles.runButton,
-                { backgroundColor: colors.error, opacity: pressed || ending ? 0.8 : 1 },
-              ]}
-            >
-              {endRun.isPending ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <MaterialIcons name="stop-circle" size={24} color="#FFFFFF" />
-              )}
-              <Text style={styles.runButtonText}>End Run</Text>
-            </Pressable>
-          ) : (
-            <Pressable
-              onPress={handleStart}
-              disabled={startRun.isPending}
-              accessibilityRole="button"
-              accessibilityLabel="Start run"
-              style={({ pressed }) => [
-                styles.runButton,
-                {
-                  backgroundColor: colors.success,
-                  opacity: pressed || startRun.isPending ? 0.8 : 1,
-                },
-              ]}
-            >
-              {startRun.isPending ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <MaterialIcons name="play-circle" size={24} color="#FFFFFF" />
-              )}
-              <Text style={styles.runButtonText}>Start Run</Text>
-            </Pressable>
-          ))}
-
-        {onDuty && (
-          <Pressable
-            onPress={() => router.push("/(tabs)/scan")}
-            accessibilityRole="button"
-            accessibilityLabel="Open scanner"
-            style={({ pressed }) => [styles.scanShortcut, { opacity: pressed ? 0.8 : 1 }]}
-          >
-            <MaterialIcons name="qr-code-scanner" size={22} color={colors.primary} />
-            <Text style={styles.scanShortcutText}>Scan Passenger</Text>
           </Pressable>
+          <Pressable
+            style={styles.quickActionButton}
+            accessibilityRole="button"
+            onPress={() => router.push("/(tabs)/earnings")}
+          >
+            <MaterialIcons name="payments" size={isSmallScreen ? 24 : 28} color={colors.primary} />
+            <Text style={styles.quickActionLabel}>Earnings</Text>
+          </Pressable>
+          <Pressable
+            style={styles.quickActionButton}
+            accessibilityRole="button"
+            onPress={() => router.push("/(tabs)/profile")}
+          >
+            <MaterialIcons
+              name="account-circle"
+              size={isSmallScreen ? 24 : 28}
+              color={colors.primary}
+            />
+            <Text style={styles.quickActionLabel}>Profile</Text>
+          </Pressable>
+        </View>
+
+        {/* Sync note */}
+        {taps.length > 0 && (
+          <View style={styles.warnCard}>
+            <MaterialIcons name="cloud-off" size={20} color={colors.warning} />
+            <Text style={styles.warnText}>
+              {syncing
+                ? "Syncing offline taps…"
+                : `${taps.length} offline tap${taps.length > 1 ? "s" : ""} waiting to sync.`}
+            </Text>
+          </View>
         )}
 
+        {/* Live route map */}
         {assignment && (
           <>
             <Text style={styles.sectionTitle}>Buses on {assignment.route.code}</Text>
-            <PositionsMap
-              stops={stopsQuery.data ?? []}
-              positions={positionsQuery.data ?? []}
-              height={240}
-            />
+            <View style={styles.mapContainer}>
+              <PositionsMap
+                stops={stopsQuery.data ?? []}
+                positions={positionsQuery.data ?? []}
+                height={isSmallScreen ? 220 : 280}
+              />
+            </View>
           </>
         )}
       </ScrollView>
