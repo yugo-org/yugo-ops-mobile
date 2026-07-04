@@ -1,278 +1,305 @@
-import { View, Text, Pressable, FlatList } from "react-native";
+import { MaterialIcons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+import { useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { Card } from "@/components/ui/card";
+import { PositionsMap } from "@/components/positions-map";
 import { ScreenContainer } from "@/components/screen-container";
 import { useColors } from "@/hooks/use-colors";
-import { IconSymbol } from "@/components/ui/icon-symbol";
-import { PullToRefreshWrapper } from "@/components/pull-to-refresh-wrapper";
-import { useCallback, useState } from "react";
 import {
-  dashboardStats,
-  recentTrips,
-  fleetStatus,
-  alerts,
-} from "@/lib/mock-data";
-import { AnimatedScreen, AnimatedCard } from "@/components/animated-screen";
-import { MetricCard, SectionCard, StatBadge, ListItemCard, EmptyState } from "@/components/card-components";
-import { useRouter } from "expo-router";
+  useCurrentAssignment,
+  useRouteStops,
+  useVehicleDevice,
+} from "@/hooks/queries/use-assignment";
+import { useActiveRun, useEndRun, useStartRun } from "@/hooks/queries/use-vehicle-trip";
+import { useRouteBusPositions } from "@/hooks/queries/use-tracking";
+import { useOfflineSync } from "@/hooks/use-offline-sync";
+import { useAuthStore } from "@/lib/stores/auth-store";
 
-/**
- * Dashboard Screen - Refactored with modular components
- */
-export default function DashboardScreen() {
+function formatTime(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+export default function DutyScreen() {
   const colors = useColors();
   const router = useRouter();
-  const [refreshKey, setRefreshKey] = useState(0);
+  const user = useAuthStore((state) => state.user);
+  const { assignment, isLoading, refetch, isRefetching } = useCurrentAssignment();
+  const { device } = useVehicleDevice(assignment?.vehicle.vehicleId);
+  const stopsQuery = useRouteStops(assignment?.route.routeId);
+  const { activeRun } = useActiveRun();
+  const startRun = useStartRun();
+  const endRun = useEndRun();
+  const { online, taps } = useOfflineSync();
+  const positionsQuery = useRouteBusPositions(assignment?.route.routeId, {
+    poll: Boolean(activeRun),
+  });
+  const [ending, setEnding] = useState(false);
 
-  const handleRefresh = useCallback(async (): Promise<void> => {
-    return new Promise<void>((resolve) => {
-      setTimeout(() => {
-        setRefreshKey((prev) => prev + 1);
-        resolve();
-      }, 1000);
+  const onDuty = Boolean(activeRun);
+
+  const handleStart = () => {
+    if (!assignment) return;
+    startRun.mutate(assignment, {
+      onError: (error) =>
+        Alert.alert("Could not start run", error instanceof Error ? error.message : "Try again."),
     });
-  }, []);
+  };
+
+  const handleEnd = () => {
+    if (!activeRun) return;
+    Alert.alert("End run?", "Passengers still on board should tap out first.", [
+      { text: "Keep driving", style: "cancel" },
+      {
+        text: "End run",
+        style: "destructive",
+        onPress: () => {
+          setEnding(true);
+          endRun.mutate(
+            { tripId: activeRun.tripId, vehicleId: activeRun.vehicleId },
+            {
+              onSettled: () => setEnding(false),
+              onError: (error) =>
+                Alert.alert(
+                  "Could not end run",
+                  error instanceof Error ? error.message : "Try again.",
+                ),
+            },
+          );
+        },
+      },
+    ]);
+  };
+
+  const styles = StyleSheet.create({
+    content: { padding: 16, gap: 16, paddingBottom: 32 },
+    headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+    greeting: { fontSize: 22, fontWeight: "700", color: colors.foreground },
+    subGreeting: { fontSize: 13, color: colors.muted, marginTop: 2 },
+    pill: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 999,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    pillDot: { width: 8, height: 8, borderRadius: 4 },
+    pillText: { fontSize: 12, fontWeight: "600", color: colors.foreground },
+    sectionTitle: { fontSize: 15, fontWeight: "700", color: colors.foreground },
+    routeCode: {
+      fontSize: 13,
+      fontWeight: "800",
+      color: colors.primary,
+      letterSpacing: 1,
+    },
+    routeName: { fontSize: 18, fontWeight: "700", color: colors.foreground, marginTop: 2 },
+    metaRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 10 },
+    metaText: { fontSize: 13, color: colors.muted, flexShrink: 1 },
+    warnRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      marginTop: 12,
+      padding: 10,
+      borderRadius: 10,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.warning,
+    },
+    warnText: { flex: 1, fontSize: 12, color: colors.foreground },
+    runButton: {
+      minHeight: 56,
+      borderRadius: 14,
+      alignItems: "center",
+      justifyContent: "center",
+      flexDirection: "row",
+      gap: 10,
+    },
+    runButtonText: { fontSize: 17, fontWeight: "800", color: "#FFFFFF" },
+    emptyCard: { alignItems: "center", gap: 8, paddingVertical: 24 },
+    emptyTitle: { fontSize: 16, fontWeight: "700", color: colors.foreground },
+    emptyText: { fontSize: 13, color: colors.muted, textAlign: "center" },
+    scanShortcut: {
+      minHeight: 48,
+      borderRadius: 12,
+      borderWidth: 1.5,
+      borderColor: colors.primary,
+      alignItems: "center",
+      justifyContent: "center",
+      flexDirection: "row",
+      gap: 8,
+    },
+    scanShortcutText: { fontSize: 15, fontWeight: "700", color: colors.primary },
+    queueNote: { fontSize: 12, color: colors.warning, textAlign: "center" },
+  });
 
   return (
-    <ScreenContainer className="bg-background">
-      <PullToRefreshWrapper onRefresh={handleRefresh}>
-        <AnimatedScreen animationType="fadeIn" duration={400}>
-          <View className="flex-1 gap-4 px-4 py-3">
-            {/* Header */}
-            <HeaderSection colors={colors} />
-
-            {/* Key Metrics Section */}
-            <AnimatedCard delay={100}>
-              <MetricsSection colors={colors} />
-            </AnimatedCard>
-
-            {/* Fleet Status Card */}
-            <AnimatedCard delay={150}>
-              <FleetStatusCard
-                colors={colors}
-                onViewMore={() => router.push("/(tabs)/fleet")}
-              />
-            </AnimatedCard>
-
-            {/* Recent Trips Section */}
-            <AnimatedCard delay={200}>
-              <RecentTripsSection
-                colors={colors}
-                onViewMore={() => router.push("/(tabs)/trips")}
-              />
-            </AnimatedCard>
-
-            {/* Alerts Section */}
-            <AnimatedCard delay={250}>
-              <AlertsSection colors={colors} />
-            </AnimatedCard>
-
-            <View className="h-4" />
-            <View key={refreshKey} />
-          </View>
-        </AnimatedScreen>
-      </PullToRefreshWrapper>
-    </ScreenContainer>
-  );
-}
-
-/**
- * HeaderSection - Greeting and date
- */
-function HeaderSection({ colors }: { colors: any }) {
-  return (
-    <View className="flex-row justify-between items-start">
-      <View className="flex-1 gap-0.5">
-        <Text className="text-2xl font-bold text-foreground">
-          Good morning, Admin 👋
-        </Text>
-        <Text className="text-xs text-muted">
-          {new Date().toLocaleDateString()}
-        </Text>
-      </View>
-      <Pressable
-        className="relative"
-        style={({ pressed }) => [{ opacity: pressed ? 0.7 : 1 }]}
+    <ScreenContainer>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefetching}
+            onRefresh={() => void refetch()}
+            tintColor={colors.primary}
+          />
+        }
       >
-        <IconSymbol name="bell.fill" size={24} color={colors.foreground} />
-        <View
-          className="absolute -top-1 -right-1 w-5 h-5 rounded-full items-center justify-center"
-          style={{ backgroundColor: colors.error }}
-        >
-          <Text className="text-xs font-bold text-white">3</Text>
+        <View style={styles.headerRow}>
+          <View>
+            <Text style={styles.greeting}>
+              Namaste, {user?.fullName?.split(" ")[0] ?? "Operator"}
+            </Text>
+            <Text style={styles.subGreeting}>
+              {onDuty ? `On duty since ${formatTime(activeRun?.actualStart)}` : "Off duty"}
+            </Text>
+          </View>
+          <View style={styles.pill}>
+            <View
+              style={[styles.pillDot, { backgroundColor: online ? colors.success : colors.error }]}
+            />
+            <Text style={styles.pillText}>{online ? "Online" : "Offline"}</Text>
+          </View>
         </View>
-      </Pressable>
-    </View>
-  );
-}
 
-/**
- * MetricsSection - Key performance metrics
- */
-function MetricsSection({ colors }: { colors: any }) {
-  return (
-    <View className="gap-2">
-      <MetricCard
-        label="Today's Revenue"
-        value={dashboardStats.todayRevenue.value}
-        subtitle={`${dashboardStats.todayRevenue.change} vs yesterday`}
-      />
-      <MetricCard
-        label="Active Buses"
-        value={dashboardStats.activeBuses.value}
-        subtitle={dashboardStats.activeBuses.subtitle}
-      />
-    </View>
-  );
-}
-
-/**
- * FleetStatusCard - Quick fleet overview
- */
-function FleetStatusCard({
-  colors,
-  onViewMore,
-}: {
-  colors: any;
-  onViewMore: () => void;
-}) {
-  return (
-    <SectionCard
-      title="Fleet Status"
-      actionLabel="View All"
-      onActionPress={onViewMore}
-    >
-      <View className="flex-row justify-around py-2">
-        <StatBadge
-          label="Active"
-          value={fleetStatus.active}
-          color={colors.primary}
-        />
-        <View className="w-px" style={{ backgroundColor: colors.border }} />
-        <StatBadge
-          label="Idle"
-          value={fleetStatus.idle}
-          color={colors.warning}
-        />
-        <View className="w-px" style={{ backgroundColor: colors.border }} />
-        <StatBadge
-          label="Offline"
-          value={fleetStatus.offline}
-          color={colors.error}
-        />
-      </View>
-      <Text className="text-xs text-muted text-center mt-2">
-        {fleetStatus.total} buses total
-      </Text>
-    </SectionCard>
-  );
-}
-
-/**
- * RecentTripsSection - Latest trips with View More
- */
-function RecentTripsSection({
-  colors,
-  onViewMore,
-}: {
-  colors: any;
-  onViewMore: () => void;
-}) {
-  const displayTrips = recentTrips.slice(0, 3);
-
-  return (
-    <SectionCard
-      title="Recent Trips"
-      actionLabel="View All"
-      onActionPress={onViewMore}
-      noPadding
-    >
-      <View className="gap-2">
-        {displayTrips.length === 0 ? (
-          <EmptyState
-            icon="📋"
-            title="No trips yet"
-            subtitle="Trips will appear here"
-          />
-        ) : (
-          <FlatList
-            data={displayTrips}
-            scrollEnabled={false}
-            renderItem={({ item }) => (
-              <ListItemCard
-                title={item.id}
-                subtitle={item.route}
-                badge={item.status}
-                badgeColor={
-                  item.status === "Synced"
-                    ? colors.success
-                    : item.status === "Pending"
-                      ? colors.primary
-                      : colors.warning
-                }
-                rightElement={
-                  <Text className="text-xs font-semibold text-foreground">
-                    {item.fare}
-                  </Text>
-                }
-              />
-            )}
-            keyExtractor={(item) => item.id}
-            ItemSeparatorComponent={() => <View className="h-1" />}
-          />
+        {taps.length > 0 && (
+          <Text style={styles.queueNote}>
+            {taps.length} offline tap{taps.length > 1 ? "s" : ""} waiting to sync
+          </Text>
         )}
-      </View>
-    </SectionCard>
-  );
-}
 
-/**
- * AlertsSection - Active alerts
- */
-function AlertsSection({ colors }: { colors: any }) {
-  const displayAlerts = alerts.slice(0, 2);
-
-  return (
-    <SectionCard title="Alerts" noPadding>
-      <View className="gap-2">
-        {displayAlerts.length === 0 ? (
-          <EmptyState
-            icon="✓"
-            title="All clear"
-            subtitle="No active alerts"
-          />
-        ) : (
-          <FlatList
-            data={displayAlerts}
-            scrollEnabled={false}
-            renderItem={({ item }) => (
-              <View
-                className="p-3 rounded-lg flex-row justify-between items-start gap-2"
-                style={{
-                  backgroundColor: colors.surface,
-                  borderLeftWidth: 3,
-                  borderLeftColor:
-                    item.type === "offline" ? colors.error : colors.warning,
-                  borderColor: colors.border,
-                  borderWidth: 1,
-                }}
-              >
-                <View className="flex-1 gap-1">
-                  <Text className="text-sm font-semibold text-foreground">
-                    {item.title}
-                  </Text>
-                  <Text className="text-xs text-muted">{item.time}</Text>
-                </View>
-                <Pressable
-                  style={({ pressed }) => [{ opacity: pressed ? 0.7 : 1 }]}
-                >
-                  <IconSymbol name="xmark" size={16} color={colors.muted} />
-                </Pressable>
+        {isLoading ? (
+          <Card>
+            <View style={styles.emptyCard}>
+              <ActivityIndicator color={colors.primary} />
+              <Text style={styles.emptyText}>Loading your assignment…</Text>
+            </View>
+          </Card>
+        ) : assignment ? (
+          <Card padding="lg">
+            <Text style={styles.routeCode}>{assignment.route.code}</Text>
+            <Text style={styles.routeName}>{assignment.route.name}</Text>
+            <View style={styles.metaRow}>
+              <MaterialIcons name="directions-bus" size={18} color={colors.muted} />
+              <Text style={styles.metaText}>
+                {assignment.vehicle.registrationNumber}
+                {assignment.vehicle.capacity ? ` · ${assignment.vehicle.capacity} seats` : ""}
+              </Text>
+            </View>
+            <View style={styles.metaRow}>
+              <MaterialIcons name="schedule" size={18} color={colors.muted} />
+              <Text style={styles.metaText}>
+                Shift {formatTime(assignment.startTime)} – {formatTime(assignment.endTime)}
+              </Text>
+            </View>
+            {assignment.notes ? (
+              <View style={styles.metaRow}>
+                <MaterialIcons name="sticky-note-2" size={18} color={colors.muted} />
+                <Text style={styles.metaText}>{assignment.notes}</Text>
+              </View>
+            ) : null}
+            {!device && (
+              <View style={styles.warnRow}>
+                <MaterialIcons name="warning-amber" size={18} color={colors.warning} />
+                <Text style={styles.warnText}>
+                  This vehicle has no registered tap device — scans will be rejected. Contact your
+                  manager.
+                </Text>
               </View>
             )}
-            keyExtractor={(item) => item.id.toString()}
-            ItemSeparatorComponent={() => <View className="h-1" />}
-          />
+          </Card>
+        ) : (
+          <Card padding="lg">
+            <View style={styles.emptyCard}>
+              <MaterialIcons name="event-busy" size={40} color={colors.muted} />
+              <Text style={styles.emptyTitle}>No assignment today</Text>
+              <Text style={styles.emptyText}>
+                You have no vehicle or route assigned right now. Pull down to check again, or
+                contact your manager.
+              </Text>
+            </View>
+          </Card>
         )}
-      </View>
-    </SectionCard>
+
+        {assignment &&
+          (onDuty ? (
+            <Pressable
+              onPress={handleEnd}
+              disabled={ending || endRun.isPending}
+              accessibilityRole="button"
+              accessibilityLabel="End run"
+              style={({ pressed }) => [
+                styles.runButton,
+                { backgroundColor: colors.error, opacity: pressed || ending ? 0.8 : 1 },
+              ]}
+            >
+              {endRun.isPending ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <MaterialIcons name="stop-circle" size={24} color="#FFFFFF" />
+              )}
+              <Text style={styles.runButtonText}>End Run</Text>
+            </Pressable>
+          ) : (
+            <Pressable
+              onPress={handleStart}
+              disabled={startRun.isPending}
+              accessibilityRole="button"
+              accessibilityLabel="Start run"
+              style={({ pressed }) => [
+                styles.runButton,
+                {
+                  backgroundColor: colors.success,
+                  opacity: pressed || startRun.isPending ? 0.8 : 1,
+                },
+              ]}
+            >
+              {startRun.isPending ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <MaterialIcons name="play-circle" size={24} color="#FFFFFF" />
+              )}
+              <Text style={styles.runButtonText}>Start Run</Text>
+            </Pressable>
+          ))}
+
+        {onDuty && (
+          <Pressable
+            onPress={() => router.push("/(tabs)/scan")}
+            accessibilityRole="button"
+            accessibilityLabel="Open scanner"
+            style={({ pressed }) => [styles.scanShortcut, { opacity: pressed ? 0.8 : 1 }]}
+          >
+            <MaterialIcons name="qr-code-scanner" size={22} color={colors.primary} />
+            <Text style={styles.scanShortcutText}>Scan Passenger</Text>
+          </Pressable>
+        )}
+
+        {assignment && (
+          <>
+            <Text style={styles.sectionTitle}>Buses on {assignment.route.code}</Text>
+            <PositionsMap
+              stops={stopsQuery.data ?? []}
+              positions={positionsQuery.data ?? []}
+              height={240}
+            />
+          </>
+        )}
+      </ScrollView>
+    </ScreenContainer>
   );
 }

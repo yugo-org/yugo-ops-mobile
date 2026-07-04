@@ -1,346 +1,191 @@
-import { ScrollView, View, Text, Pressable, FlatList } from "react-native";
+import { MaterialIcons } from "@expo/vector-icons";
+import {
+  ActivityIndicator,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { Card } from "@/components/ui/card";
 import { ScreenContainer } from "@/components/screen-container";
 import { useColors } from "@/hooks/use-colors";
-import { IconSymbol } from "@/components/ui/icon-symbol";
-import { tripLogs } from "@/lib/mock-data";
-import { useState } from "react";
+import { useCurrentAssignment } from "@/hooks/queries/use-assignment";
+import { useActivePassengers } from "@/hooks/queries/use-passengers";
+import { useActiveRun } from "@/hooks/queries/use-vehicle-trip";
+import { useOfflineSync } from "@/hooks/use-offline-sync";
 
-/**
- * Trip Logs Screen - Detailed trip history with sync status
- */
+function formatTime(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function formatDate(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleDateString([], { month: "short", day: "numeric" });
+}
+
 export default function TripsScreen() {
   const colors = useColors();
-  const [dateFilter, setDateFilter] = useState<"today" | "yesterday" | "7d" | "custom">("today");
-  const [expandedTripId, setExpandedTripId] = useState<string | null>(null);
+  const { assignment } = useCurrentAssignment();
+  const { activeRun, runHistory } = useActiveRun();
+  const passengersQuery = useActivePassengers(assignment?.vehicle.vehicleId, {
+    poll: Boolean(activeRun),
+  });
+  const { taps, syncing, online, syncNow } = useOfflineSync();
 
-  const dateRanges = [
-    { key: "today", label: "Today" },
-    { key: "yesterday", label: "Yesterday" },
-    { key: "7d", label: "Last 7D" },
-    { key: "custom", label: "Custom" },
-  ] as const;
-
-  // Summary stats
-  const syncedTrips = tripLogs.filter((t) => t.status === "Synced").length;
-  const pendingTrips = tripLogs.filter((t) => t.status === "Pending").length;
-  const failedTrips = tripLogs.filter((t) => t.status === "Failed").length;
-  const syncRate = ((syncedTrips / tripLogs.length) * 100).toFixed(1);
+  const styles = StyleSheet.create({
+    content: { padding: 16, gap: 12, paddingBottom: 32 },
+    title: { fontSize: 22, fontWeight: "700", color: colors.foreground },
+    sectionTitle: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: colors.foreground,
+      marginTop: 8,
+    },
+    row: { flexDirection: "row", alignItems: "center", gap: 12 },
+    rowBody: { flex: 1 },
+    rowTitle: { fontSize: 15, fontWeight: "600", color: colors.foreground },
+    rowMeta: { fontSize: 12, color: colors.muted, marginTop: 2 },
+    badge: {
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 999,
+    },
+    badgeText: { fontSize: 11, fontWeight: "700" },
+    emptyText: { fontSize: 13, color: colors.muted, textAlign: "center", paddingVertical: 12 },
+    syncButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      minHeight: 44,
+      borderRadius: 12,
+      backgroundColor: colors.primary,
+      opacity: online ? 1 : 0.5,
+    },
+    syncButtonText: { color: "#FFFFFF", fontSize: 14, fontWeight: "700" },
+  });
 
   return (
-    <ScreenContainer className="bg-background">
-      <ScrollView contentContainerStyle={{ flexGrow: 1 }} className="bg-background">
-        <View className="flex-1 gap-3 px-4 py-3">
-          {/* Header */}
-          <Text className="text-xl font-bold text-foreground">Trip Logs</Text>
+    <ScreenContainer>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={passengersQuery.isRefetching}
+            onRefresh={() => void passengersQuery.refetch()}
+            tintColor={colors.primary}
+          />
+        }
+      >
+        <Text style={styles.title}>Trips</Text>
 
-          {/* Date Range Filter */}
-          <View className="flex-row gap-1.5 flex-wrap">
-            {dateRanges.map((range) => (
-                <Pressable
-                key={range.key}
-                onPress={() => setDateFilter(range.key)}
-                className="px-2.5 py-1.5 rounded-full border"
-                style={{
-                  backgroundColor:
-                    dateFilter === range.key ? colors.primary : "transparent",
-                  borderColor: colors.border,
-                }}
-              >
-                <Text
-                  className="text-xs font-semibold whitespace-nowrap"
-                  style={{
-                    color:
-                      dateFilter === range.key ? "white" : colors.muted,
-                  }}
-                >
-                  {range.label}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-
-          {/* Summary Stats */}
-          <View
-            className="p-3 rounded-lg gap-2"
-            style={{
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-              borderWidth: 1,
-            }}
-          >
-            <Text className="text-xs text-muted font-semibold uppercase">
-              Summary
-            </Text>
-            <View className="gap-1">
-              <SummaryRow
-                label={`${tripLogs.length} trips`}
-                value={`NPR ${(84320).toLocaleString()}`}
-                colors={colors}
-              />
-              <SummaryRow
-                label={`${failedTrips} failed`}
-                value={`${syncRate}% sync rate`}
-                colors={colors}
-              />
-            </View>
-          </View>
-
-          {/* Status Filter */}
-          <View className="gap-1.5">
-            <Text className="text-xs text-muted font-semibold uppercase">
-              Filter by Status
-            </Text>
-            <View className="flex-row gap-1.5 flex-wrap">
-              {["All", "Synced", "Pending", "Failed"].map((status) => (
-                <Pressable
-                  key={status}
-                  className="px-2.5 py-1.5 rounded-full border"
-                  style={{
-                    borderColor: colors.border,
-                    backgroundColor: colors.surface,
-                  }}
-                >
-                  <Text className="text-xs font-semibold text-foreground whitespace-nowrap">
-                    {status}
+        {/* On-board passengers */}
+        <Text style={styles.sectionTitle}>
+          On board now{assignment ? ` — ${assignment.vehicle.registrationNumber}` : ""}
+        </Text>
+        {!assignment ? (
+          <Card>
+            <Text style={styles.emptyText}>No vehicle assigned.</Text>
+          </Card>
+        ) : passengersQuery.isLoading ? (
+          <Card>
+            <ActivityIndicator color={colors.primary} style={{ paddingVertical: 12 }} />
+          </Card>
+        ) : passengersQuery.passengers.length === 0 ? (
+          <Card>
+            <Text style={styles.emptyText}>No passengers on board.</Text>
+          </Card>
+        ) : (
+          passengersQuery.passengers.map((entry) => (
+            <Card key={entry.tripId}>
+              <View style={styles.row}>
+                <MaterialIcons name="person" size={22} color={colors.primary} />
+                <View style={styles.rowBody}>
+                  <Text style={styles.rowTitle}>{entry.user?.fullName ?? "Passenger"}</Text>
+                  <Text style={styles.rowMeta}>
+                    Boarded {formatTime(entry.startTime)}
+                    {entry.startStopName ? ` at ${entry.startStopName}` : ""}
                   </Text>
-                </Pressable>
-              ))}
-            </View>
-          </View>
+                </View>
+                <View style={[styles.badge, { backgroundColor: colors.surface }]}>
+                  <Text style={[styles.badgeText, { color: colors.success }]}>ACTIVE</Text>
+                </View>
+              </View>
+            </Card>
+          ))
+        )}
 
-          {/* Export Button */}
-          <Pressable
-            className="py-2 px-3 rounded-lg border items-center"
-            style={{ borderColor: colors.primary }}
-          >
-            <Text className="text-sm font-semibold text-primary">
-              Export CSV
-            </Text>
-          </Pressable>
-
-          {/* Trip Logs Table */}
-          <View className="gap-2">
-            <Text className="text-sm font-semibold text-foreground">
-              Trip History
-            </Text>
-            <FlatList
-              data={tripLogs}
-              scrollEnabled={false}
-              renderItem={({ item }) => (
-                <TripLogRow
-                  trip={item}
-                  colors={colors}
-                  isExpanded={expandedTripId === item.id}
-                  onToggleExpand={() =>
-                    setExpandedTripId(
-                      expandedTripId === item.id ? null : item.id
-                    )
-                  }
-                />
+        {/* Offline queue */}
+        <Text style={styles.sectionTitle}>Offline queue</Text>
+        {taps.length === 0 ? (
+          <Card>
+            <Text style={styles.emptyText}>Nothing waiting to sync.</Text>
+          </Card>
+        ) : (
+          <>
+            {taps.map((tap) => (
+              <Card key={tap.clientTripUuid}>
+                <View style={styles.row}>
+                  <MaterialIcons name="cloud-off" size={22} color={colors.warning} />
+                  <View style={styles.rowBody}>
+                    <Text style={styles.rowTitle}>Rs {tap.fareNpr} tap</Text>
+                    <Text style={styles.rowMeta}>
+                      Boarded {formatTime(tap.boardedAt)} · {formatDate(tap.boardedAt)}
+                      {tap.alightStopId ? " · drop-off recorded" : " · still riding"}
+                    </Text>
+                  </View>
+                </View>
+              </Card>
+            ))}
+            <Pressable
+              style={styles.syncButton}
+              onPress={() => void syncNow()}
+              disabled={syncing || !online}
+              accessibilityRole="button"
+              accessibilityLabel="Sync offline taps"
+            >
+              {syncing ? (
+                <ActivityIndicator color="#FFFFFF" size="small" />
+              ) : (
+                <MaterialIcons name="cloud-upload" size={20} color="#FFFFFF" />
               )}
-              keyExtractor={(item) => item.id}
-              ItemSeparatorComponent={() => (
-                <View className="h-2" />
-              )}
-            />
-
-            {/* Pagination */}
-            <View className="mt-4 items-center">
-              <Text className="text-xs text-muted">
-                Showing 1-{Math.min(15, tripLogs.length)} of {tripLogs.length} trips
+              <Text style={styles.syncButtonText}>
+                {syncing ? "Syncing…" : online ? "Sync now" : "Waiting for connection"}
               </Text>
-            </View>
-          </View>
+            </Pressable>
+          </>
+        )}
 
-          {/* Spacer */}
-          <View className="h-4" />
-        </View>
+        {/* Run history (local) */}
+        <Text style={styles.sectionTitle}>Recent runs</Text>
+        {runHistory.length === 0 ? (
+          <Card>
+            <Text style={styles.emptyText}>
+              Runs you complete on this device will appear here.
+            </Text>
+          </Card>
+        ) : (
+          runHistory.map((run) => (
+            <Card key={run.tripId}>
+              <View style={styles.row}>
+                <MaterialIcons name="route" size={22} color={colors.muted} />
+                <View style={styles.rowBody}>
+                  <Text style={styles.rowTitle}>{formatDate(run.actualStart)} run</Text>
+                  <Text style={styles.rowMeta}>
+                    {formatTime(run.actualStart)} – {formatTime(run.actualEnd)}
+                  </Text>
+                </View>
+                <View style={[styles.badge, { backgroundColor: colors.surface }]}>
+                  <Text style={[styles.badgeText, { color: colors.muted }]}>{run.status}</Text>
+                </View>
+              </View>
+            </Card>
+          ))
+        )}
       </ScrollView>
     </ScreenContainer>
-  );
-}
-
-/**
- * SummaryRow Component
- */
-function SummaryRow({
-  label,
-  value,
-  colors,
-}: {
-  label: string;
-  value: string;
-  colors: any;
-}) {
-  return (
-    <View className="flex-row justify-between">
-      <Text className="text-xs text-muted">{label}</Text>
-      <Text className="text-xs font-semibold text-foreground">{value}</Text>
-    </View>
-  );
-}
-
-/**
- * TripLogRow Component - Expandable trip detail
- */
-function TripLogRow({
-  trip,
-  colors,
-  isExpanded,
-  onToggleExpand,
-}: {
-  trip: (typeof tripLogs)[0];
-  colors: any;
-  isExpanded: boolean;
-  onToggleExpand: () => void;
-}) {
-  const statusColor =
-    trip.status === "Synced"
-      ? colors.success
-      : trip.status === "Pending"
-        ? colors.warning
-        : colors.error;
-
-  return (
-    <View
-      className="rounded-lg overflow-hidden"
-      style={{
-        backgroundColor: colors.surface,
-        borderColor: colors.border,
-        borderWidth: 1,
-      }}
-    >
-      {/* Collapsed View */}
-      <Pressable
-        onPress={onToggleExpand}
-        className="flex-row items-center justify-between p-3"
-      >
-        <View className="flex-1 gap-1">
-          <View className="flex-row items-center gap-2">
-            <Text
-              className="text-sm font-bold text-foreground"
-              style={{ fontFamily: "Geist Mono" }}
-            >
-              {trip.id}
-            </Text>
-            <View
-              className="px-2 py-1 rounded-full"
-              style={{ backgroundColor: statusColor + "20" }}
-            >
-              <Text
-                className="text-xs font-semibold"
-                style={{ color: statusColor }}
-              >
-                {trip.status}
-              </Text>
-            </View>
-          </View>
-          <Text className="text-xs text-muted">{trip.route}</Text>
-          <View className="flex-row justify-between mt-1">
-            <Text className="text-xs text-muted">{trip.passenger}</Text>
-            <Text
-              className="text-xs font-bold text-foreground"
-              style={{ fontFamily: "Geist Mono" }}
-            >
-              {trip.fare}
-            </Text>
-          </View>
-        </View>
-        <IconSymbol
-          name={isExpanded ? "chevron.right" : "chevron.right"}
-          size={20}
-          color={colors.muted}
-          style={{ transform: [{ rotate: isExpanded ? "90deg" : "0deg" }] }}
-        />
-      </Pressable>
-
-      {/* Expanded View */}
-      {isExpanded && (
-        <View
-          className="p-3 gap-2 border-t"
-          style={{ borderTopColor: colors.border }}
-        >
-          <DetailRow label="Trip ID" value={trip.id} colors={colors} isMono />
-          <DetailRow label="Passenger" value={trip.passenger} colors={colors} />
-          <DetailRow label="Route" value={trip.route} colors={colors} />
-          <DetailRow
-            label="Board Stop"
-            value={trip.boardStop}
-            colors={colors}
-          />
-          <DetailRow
-            label="Alight Stop"
-            value={trip.alightStop}
-            colors={colors}
-          />
-          <DetailRow label="Fare" value={trip.fare} colors={colors} isMono />
-          <DetailRow label="Type" value={trip.type} colors={colors} />
-          <DetailRow label="Conductor" value={trip.conductor} colors={colors} />
-          <DetailRow label="Status" value={trip.status} colors={colors} />
-          <DetailRow label="Time" value={trip.time} colors={colors} />
-
-          {/* Additional Details */}
-          <View
-            className="p-2 rounded-lg mt-2"
-            style={{
-              backgroundColor: colors.background,
-              borderColor: colors.border,
-              borderWidth: 1,
-            }}
-          >
-            <Text className="text-xs font-semibold text-muted mb-2">
-              Technical Details
-            </Text>
-            <View className="gap-1">
-              <DetailRow
-                label="Token Hash"
-                value="0x7f3a9c2b..."
-                colors={colors}
-                isMono
-              />
-              <DetailRow
-                label="Device ID"
-                value="DEV-KA-01-001"
-                colors={colors}
-                isMono
-              />
-              <DetailRow
-                label="GPS"
-                value="27.7172°N, 85.3240°E"
-                colors={colors}
-                isMono
-              />
-            </View>
-          </View>
-        </View>
-      )}
-    </View>
-  );
-}
-
-/**
- * DetailRow Component
- */
-function DetailRow({
-  label,
-  value,
-  colors,
-  isMono = false,
-}: {
-  label: string;
-  value: string;
-  colors: any;
-  isMono?: boolean;
-}) {
-  return (
-    <View className="flex-row justify-between">
-      <Text className="text-xs text-muted">{label}</Text>
-      <Text
-        className="text-xs font-semibold text-foreground"
-        style={{ fontFamily: isMono ? "Geist Mono" : "default" }}
-      >
-        {value}
-      </Text>
-    </View>
   );
 }

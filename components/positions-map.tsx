@@ -1,0 +1,78 @@
+import { useMemo } from "react";
+import { StyleSheet, View } from "react-native";
+import MapView, { Marker, Polyline } from "react-native-maps";
+import { useColors } from "@/hooks/use-colors";
+import type { BusPosition, RouteStop } from "@/lib/api/types";
+
+interface PositionsMapProps {
+  stops: RouteStop[];
+  positions: BusPosition[];
+  height?: number;
+}
+
+/** Live buses on the operator's route, with the stop sequence drawn as a line. */
+export function PositionsMap({ stops, positions, height = 260 }: PositionsMapProps) {
+  const colors = useColors();
+
+  const region = useMemo(() => {
+    const points = stops.length
+      ? stops.map((s) => ({ lat: s.latitude, lon: s.longitude }))
+      : positions.map((p) => ({ lat: p.lat, lon: p.lon }));
+    if (points.length === 0) {
+      // Kathmandu fallback.
+      return { latitude: 27.7, longitude: 85.32, latitudeDelta: 0.12, longitudeDelta: 0.12 };
+    }
+    const lats = points.map((p) => p.lat);
+    const lons = points.map((p) => p.lon);
+    const minLat = Math.min(...lats);
+    const maxLat = Math.max(...lats);
+    const minLon = Math.min(...lons);
+    const maxLon = Math.max(...lons);
+    return {
+      latitude: (minLat + maxLat) / 2,
+      longitude: (minLon + maxLon) / 2,
+      latitudeDelta: Math.max(0.02, (maxLat - minLat) * 1.4),
+      longitudeDelta: Math.max(0.02, (maxLon - minLon) * 1.4),
+    };
+  }, [stops, positions]);
+
+  return (
+    <View style={[styles.container, { height, borderColor: colors.border }]}>
+      <MapView style={StyleSheet.absoluteFill} initialRegion={region}>
+        {stops.length > 1 && (
+          <Polyline
+            coordinates={stops.map((s) => ({ latitude: s.latitude, longitude: s.longitude }))}
+            strokeColor={colors.primary}
+            strokeWidth={3}
+          />
+        )}
+        {stops.map((stop) => (
+          <Marker
+            key={stop.stopId}
+            coordinate={{ latitude: stop.latitude, longitude: stop.longitude }}
+            title={stop.stopName}
+            pinColor={colors.muted}
+            tracksViewChanges={false}
+          />
+        ))}
+        {positions.map((bus) => (
+          <Marker
+            key={bus.busId}
+            coordinate={{ latitude: bus.lat, longitude: bus.lon }}
+            title={bus.busId}
+            description={`Seen ${new Date(bus.observedAt).toLocaleTimeString()}`}
+            pinColor={colors.primary}
+          />
+        ))}
+      </MapView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    borderRadius: 16,
+    borderWidth: 1,
+    overflow: "hidden",
+  },
+});
