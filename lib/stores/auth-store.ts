@@ -2,7 +2,9 @@ import { create } from "zustand";
 import * as authService from "@/lib/api/services/auth.service";
 import * as storage from "@/lib/storage/secure-storage";
 import { StorageKeys } from "@/lib/storage/secure-storage";
-import type { LoginRequest, UserResponse } from "@/lib/api/types";
+import type { LoginRequest, Role, UserResponse } from "@/lib/api/types";
+
+const OPERATOR_ROLES: Role[] = ["OPERATOR", "CONDUCTOR", "DRIVER"];
 
 type AuthStatus = "loading" | "authenticated" | "unauthenticated";
 
@@ -68,6 +70,10 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   login: async (request) => {
     const response = await authService.login(request);
+    // This is the operator app — only drivers/conductors/operators may sign in.
+    if (!OPERATOR_ROLES.includes(response.user.role)) {
+      throw new Error("This account is not an operator. Use the passenger app to sign in.");
+    }
     await persistSession(response.accessToken, response.refreshToken, response.user);
     set({ user: response.user, status: "authenticated" });
   },
