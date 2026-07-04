@@ -18,7 +18,8 @@ const BASE = "/api/v1/trips";
 
 /**
  * Tap-in: start a passenger's trip after their QR token has been validated.
- * The X-User-Id header carries the passenger's id from qr/validate.
+ * The passenger id goes in the BODY (passengerUserId) — the gateway overwrites the
+ * X-User-Id header with the conductor's own id, so a header can't carry it.
  */
 export async function startPassengerTrip(
   passengerUserId: string,
@@ -28,8 +29,9 @@ export async function startPassengerTrip(
     await mocks.mockDelay();
     return mocks.mockStartedPassengerTrip;
   }
-  const { data } = await apiClient.post<TripResponse>(`${BASE}/start`, request, {
-    headers: { "X-User-Id": passengerUserId },
+  const { data } = await apiClient.post<TripResponse>(`${BASE}/start`, {
+    ...request,
+    passengerUserId,
   });
   return data;
 }
@@ -44,8 +46,9 @@ export async function endPassengerTrip(
     await mocks.mockDelay();
     return mocks.mockEndedPassengerTrip(tripId);
   }
-  const { data } = await apiClient.post<TripResponse>(`${BASE}/${tripId}/end`, request, {
-    headers: { "X-User-Id": passengerUserId },
+  const { data } = await apiClient.post<TripResponse>(`${BASE}/${tripId}/end`, {
+    ...request,
+    passengerUserId,
   });
   return data;
 }

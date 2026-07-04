@@ -181,6 +181,8 @@ export interface StartTripRequest {
   deviceId: string;
   token: string;
   startStopId?: string;
+  /** Passenger the conductor is tapping in (survives the gateway; set by the service). */
+  passengerUserId?: string;
 }
 
 export interface EndTripRequest {
@@ -189,6 +191,7 @@ export interface EndTripRequest {
   method: TapMethod;
   deviceId?: string;
   endStopId?: string;
+  passengerUserId?: string;
 }
 
 export interface TripResponse {
