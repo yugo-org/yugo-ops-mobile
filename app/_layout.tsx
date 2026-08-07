@@ -11,6 +11,7 @@ import { SafeAreaProvider, initialWindowMetrics } from "react-native-safe-area-c
 
 import { createQueryClient } from "@/lib/query-client";
 import { AuthProvider } from "@/lib/auth/auth-provider";
+import { AlertHost } from "@/lib/alert";
 
 export const unstable_settings = {
   anchor: "(tabs)",
@@ -32,6 +33,7 @@ export default function RootLayout() {
                 <Stack.Screen name="(tabs)" />
               </Stack>
               <StatusBar style="auto" />
+              <AlertHost />
             </AuthProvider>
           </QueryClientProvider>
         </GestureHandlerRootView>

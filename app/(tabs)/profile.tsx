@@ -6,8 +6,8 @@ import {
   Pressable,
   useWindowDimensions,
   ActivityIndicator,
-  Alert,
-} from "react-native";
+  } from "react-native";
+import { showAlert } from "@/lib/alert";
 import { useState } from "react";
 import { ScreenContainer } from "@/components/screen-container";
 import { env } from "@/config/env";
@@ -37,7 +37,7 @@ export default function ProfileScreen() {
   const horizontalPadding = isSmallScreen ? 16 : 24;
 
   const handleLogout = () => {
-    Alert.alert("Log out?", "You can log back in with your phone number and password.", [
+    showAlert("Log out?", "You can log back in with your phone number and password.", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Log out",
@@ -53,7 +53,7 @@ export default function ProfileScreen() {
 
   const styles = StyleSheet.create({
     header: {
-      marginTop: 8,
+      marginTop: 16,
       marginBottom: isSmallScreen ? 16 : 24,
       paddingHorizontal: horizontalPadding,
     },

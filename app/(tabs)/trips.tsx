@@ -49,7 +49,7 @@ export default function TripsScreen() {
 
   const styles = StyleSheet.create({
     header: {
-      marginTop: 8,
+      marginTop: 16,
       marginBottom: isSmallScreen ? 16 : 24,
       paddingHorizontal: horizontalPadding,
     },
