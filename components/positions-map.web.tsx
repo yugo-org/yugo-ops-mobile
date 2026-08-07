@@ -16,6 +16,15 @@ interface PositionsMapProps {
 export function PositionsMap({ positions, height = 260 }: PositionsMapProps) {
   const colors = useColors();
 
+  // The route feed returns the whole trail (many points per bus); show one row
+  // per bus — its latest fix — not every point.
+  const latest = new Map<string, BusPosition>();
+  for (const p of positions) {
+    const cur = latest.get(p.busId);
+    if (!cur || new Date(p.observedAt) > new Date(cur.observedAt)) latest.set(p.busId, p);
+  }
+  const buses = [...latest.values()];
+
   return (
     <View
       style={[
@@ -27,12 +36,13 @@ export function PositionsMap({ positions, height = 260 }: PositionsMapProps) {
       <Text style={[styles.title, { color: colors.foreground }]}>
         Map available in the mobile app
       </Text>
-      {positions.length > 0 ? (
-        positions.map((bus) => (
-          <Text key={bus.busId} style={[styles.subtitle, { color: colors.muted }]}>
-            {bus.busId} — seen {new Date(bus.observedAt).toLocaleTimeString()}
-          </Text>
-        ))
+      {buses.length > 0 ? (
+        <Text style={[styles.subtitle, { color: colors.muted }]}>
+          {buses.length} bus{buses.length > 1 ? "es" : ""} live:{" "}
+          {buses
+            .map((b) => `${b.busId} (${new Date(b.observedAt).toLocaleTimeString()})`)
+            .join(", ")}
+        </Text>
       ) : (
         <Text style={[styles.subtitle, { color: colors.muted }]}>No buses reporting yet</Text>
       )}
@@ -48,6 +58,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
     paddingHorizontal: 16,
+    overflow: "hidden",
   },
   title: {
     fontSize: 14,
