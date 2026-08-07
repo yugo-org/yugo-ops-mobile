@@ -3,11 +3,13 @@ import {
   Text,
   View,
   StyleSheet,
+  Pressable,
   useWindowDimensions,
   RefreshControl,
   ActivityIndicator,
 } from "react-native";
 import { useState } from "react";
+import { useRouter } from "expo-router";
 import { ScreenContainer } from "@/components/screen-container";
 import { useColors } from "@/hooks/use-colors";
 import { useLedgerEntries, useLedgerSummary } from "@/hooks/queries/use-ledger";
@@ -27,6 +29,7 @@ function entryLabel(entry: PlatformLedgerEntryDto): string {
 
 export default function EarningsScreen() {
   const colors = useColors();
+  const router = useRouter();
   const summaryQuery = useLedgerSummary();
   const entriesQuery = useLedgerEntries();
   const { width } = useWindowDimensions();
@@ -231,8 +234,11 @@ export default function EarningsScreen() {
             entries.map((entry) => {
               const isCredit = entry.entryType === "CREDIT";
               const tint = isCredit ? colors.success : colors.error;
+              const openTrip = entry.tripId
+                ? () => router.push(`/trip/${entry.tripId}`)
+                : undefined;
               return (
-                <View key={entry.id} style={styles.rowCard}>
+                <Pressable key={entry.id} style={styles.rowCard} onPress={openTrip}>
                   <View style={[styles.rowIcon, { backgroundColor: tint }]}>
                     <MaterialIcons
                       name={isCredit ? "trending-up" : "trending-down"}
@@ -256,7 +262,10 @@ export default function EarningsScreen() {
                   <Text style={[styles.rowAmount, { color: tint }]}>
                     {isCredit ? "+" : "−"}NPR {Math.abs(entry.amount).toFixed(2)}
                   </Text>
-                </View>
+                  {openTrip && (
+                    <MaterialIcons name="chevron-right" size={20} color={colors.muted} />
+                  )}
+                </Pressable>
               );
             })
           )}

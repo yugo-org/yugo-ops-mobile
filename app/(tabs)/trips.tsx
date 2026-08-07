@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { useState } from "react";
+import { useRouter } from "expo-router";
 import { ScreenContainer } from "@/components/screen-container";
 import { useColors } from "@/hooks/use-colors";
 import { useCurrentAssignment } from "@/hooks/queries/use-assignment";
@@ -29,6 +30,7 @@ function formatDate(iso: string | null | undefined): string {
 
 export default function TripsScreen() {
   const colors = useColors();
+  const router = useRouter();
   const { assignment } = useCurrentAssignment();
   const { activeRun, runHistory } = useActiveRun();
   const runsQuery = useRunHistory();
@@ -195,7 +197,11 @@ export default function TripsScreen() {
             </View>
           ) : (
             passengersQuery.passengers.map((entry) => (
-              <View key={entry.tripId} style={styles.rowCard}>
+              <Pressable
+                key={entry.tripId}
+                style={styles.rowCard}
+                onPress={() => router.push(`/trip/${entry.tripId}`)}
+              >
                 <View style={styles.rowIcon}>
                   <MaterialIcons
                     name="person"
@@ -213,7 +219,7 @@ export default function TripsScreen() {
                   </Text>
                 </View>
                 <Text style={[styles.rowTrailing, { color: colors.success }]}>ACTIVE</Text>
-              </View>
+              </Pressable>
             ))
           )}
         </View>

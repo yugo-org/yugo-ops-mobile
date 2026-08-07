@@ -13,3 +13,12 @@ export function useActivePassengers(vehicleId: string | undefined, options?: { p
   });
   return { ...query, passengers: query.data ?? [] };
 }
+
+/** Full detail for a single passenger trip (route, stops, fare, times). */
+export function useTripDetail(tripId: string | undefined) {
+  return useQuery({
+    queryKey: ["tripDetail", tripId ?? "none"],
+    queryFn: () => tripService.getTrip(tripId!),
+    enabled: Boolean(tripId),
+  });
+}
