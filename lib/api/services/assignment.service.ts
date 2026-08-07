@@ -18,7 +18,8 @@ export async function getCurrentAssignment(
   }
   try {
     const { data } = await apiClient.get<AssignmentDetailDTO>(`${BASE}/${operatorId}/current`);
-    return data;
+    // Off-duty: backend now returns 200 with an empty body (older builds 404'd).
+    return data || null;
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) return null;
     throw error;
