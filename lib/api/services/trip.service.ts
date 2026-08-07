@@ -36,6 +36,31 @@ export async function startPassengerTrip(
   return data;
 }
 
+export interface TapResult {
+  /** IN = trip started, OUT = trip ended (fare settled). Decided by the backend. */
+  action: "IN" | "OUT";
+  trip: TripResponse;
+}
+
+/**
+ * One tap: the backend decides entry vs exit from the passenger's active-trip state,
+ * and snaps board/alight to the nearest stop on the route from the GPS in the request.
+ */
+export async function tapPassenger(
+  passengerUserId: string,
+  request: StartTripRequest,
+): Promise<TapResult> {
+  if (env.useMocks) {
+    await mocks.mockDelay();
+    return { action: "IN", trip: mocks.mockStartedPassengerTrip };
+  }
+  const { data } = await apiClient.post<TapResult>(`${BASE}/tap`, {
+    ...request,
+    passengerUserId,
+  });
+  return data;
+}
+
 /** Tap-out: end the passenger's active trip and settle the fare. */
 export async function endPassengerTrip(
   tripId: string,

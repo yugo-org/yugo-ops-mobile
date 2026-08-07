@@ -53,7 +53,7 @@ export function useScan(context: ScanContext | null) {
   const [processing, setProcessing] = useState(false);
 
   const scan = useCallback(
-    async (token: string, mode: ScanMode): Promise<ScanResult> => {
+    async (token: string): Promise<ScanResult> => {
       if (!context) {
         return { ok: false, message: "No active run — start your route first." };
       }
@@ -63,55 +63,36 @@ export function useScan(context: ScanContext | null) {
         const stop = nearestStop(context.stops, coords);
 
         if (!(await isOnline())) {
-          return await handleOffline(token, mode, stop?.stopId);
+          return await handleOffline(token, stop?.stopId);
         }
 
+        // One tap: the backend decides entry vs exit and snaps the stop from GPS.
         const validation = await tokenService.validateQrToken(token);
-        const passengerId = validation.userId;
-
-        if (mode === "tap-in") {
-          const trip = await tripService.startPassengerTrip(passengerId, {
-            routeId: context.routeId,
-            method: "QR",
-            lat: coords?.lat,
-            lon: coords?.lon,
-            deviceId: context.deviceId,
-            token,
-            startStopId: stop?.stopId,
-          });
-          void queryClient.invalidateQueries({
-            queryKey: queryKeys.passengerTrips(context.vehicleId),
-          });
-          return {
-            ok: true,
-            kind: "started",
-            message: `Trip started${stop ? ` at ${stop.stopName}` : ""}.`,
-            fare: trip.baseFare,
-          };
-        }
-
-        // Tap-out: resolve the passenger's active trip on this vehicle.
-        const onBoard = await tripService.getActiveVehiclePassengers(context.vehicleId);
-        const active = onBoard.find((entry) => entry.user?.id === passengerId);
-        if (!active) {
-          return { ok: false, message: "No active trip for this passenger on this bus." };
-        }
-        const trip = await tripService.endPassengerTrip(active.tripId, passengerId, {
+        const result = await tripService.tapPassenger(validation.userId, {
+          routeId: context.routeId,
           method: "QR",
           lat: coords?.lat,
           lon: coords?.lon,
           deviceId: context.deviceId,
-          endStopId: stop?.stopId,
+          token,
         });
         void queryClient.invalidateQueries({
           queryKey: queryKeys.passengerTrips(context.vehicleId),
         });
-        const fare = trip.discountedFare ?? trip.baseFare;
+        if (result.action === "OUT") {
+          const fare = result.trip.discountedFare ?? result.trip.baseFare;
+          return {
+            ok: true,
+            kind: "ended",
+            message: `Tapped out${fare != null ? ` — NPR ${fare}` : ""}.`,
+            fare,
+          };
+        }
         return {
           ok: true,
-          kind: "ended",
-          message: `Trip ended${fare != null ? ` — NPR ${fare}` : ""}.`,
-          fare,
+          kind: "started",
+          message: `Tapped in${stop ? ` at ${stop.stopName}` : ""}.`,
+          fare: result.trip.baseFare,
         };
       } catch (error) {
         const message =
@@ -125,7 +106,6 @@ export function useScan(context: ScanContext | null) {
 
       async function handleOffline(
         qrToken: string,
-        scanMode: ScanMode,
         stopId: string | undefined,
       ): Promise<ScanResult> {
         const hold = decodeHoldToken(qrToken);
@@ -143,11 +123,11 @@ export function useScan(context: ScanContext | null) {
           return { ok: false, message: "Location unavailable — cannot record an offline tap." };
         }
 
-        if (scanMode === "tap-out") {
-          const updated = await recordAlight(hold.uid, stopId);
-          return updated
-            ? { ok: true, kind: "alight-recorded", message: "Drop-off recorded. Will sync later." }
-            : { ok: false, message: "No queued boarding found for this passenger." };
+        // Auto-detect offline too: if a boarding is already queued for this passenger,
+        // this tap is their drop-off; otherwise it's a boarding.
+        const alighted = await recordAlight(hold.uid, stopId);
+        if (alighted) {
+          return { ok: true, kind: "alight-recorded", message: "Drop-off recorded. Will sync later." };
         }
 
         await enqueue({

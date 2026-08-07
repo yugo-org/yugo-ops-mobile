@@ -24,7 +24,7 @@ import {
 } from "@/hooks/queries/use-assignment";
 import { useActiveRun } from "@/hooks/queries/use-vehicle-trip";
 import { useOfflineSync } from "@/hooks/use-offline-sync";
-import { useScan, type ScanMode, type ScanResult } from "@/hooks/use-scan";
+import { useScan, type ScanResult } from "@/hooks/use-scan";
 
 export default function ScanScreen() {
   const colors = useColors();
@@ -39,7 +39,6 @@ export default function ScanScreen() {
   const { activeRun } = useActiveRun();
   const { online, taps } = useOfflineSync();
 
-  const [mode, setMode] = useState<ScanMode>("tap-in");
   const [result, setResult] = useState<ScanResult | null>(null);
   const [manualToken, setManualToken] = useState("");
   const [showManual, setShowManual] = useState(false);
@@ -65,7 +64,7 @@ export default function ScanScreen() {
       if (!armedRef.current || processing) return;
       armedRef.current = false;
 
-      const outcome = await scan(token.trim(), mode);
+      const outcome = await scan(token.trim());
       setResult(outcome);
       if (Platform.OS !== "web") {
         void Haptics.notificationAsync(
@@ -80,7 +79,7 @@ export default function ScanScreen() {
         armedRef.current = true;
       }, SCAN_RESULT_DISMISS_MS);
     },
-    [scan, mode, processing],
+    [scan, processing],
   );
 
   const styles = StyleSheet.create({
@@ -90,6 +89,8 @@ export default function ScanScreen() {
       paddingVertical: isSmallScreen ? 12 : 16,
       gap: isSmallScreen ? 12 : 16,
     },
+    hintRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 4 },
+    hintText: { fontSize: isSmallScreen ? 12 : 13, flex: 1 },
     modeRow: { flexDirection: "row", gap: isSmallScreen ? 8 : 12 },
     modeButton: {
       flex: 1,
@@ -239,62 +240,12 @@ export default function ScanScreen() {
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         <View style={styles.content}>
-          {/* Mode toggle — big targets, one-handed use */}
-          <View style={styles.modeRow}>
-            <Pressable
-              onPress={() => setMode("tap-in")}
-              accessibilityRole="button"
-              accessibilityLabel="Tap in mode"
-              accessibilityState={{ selected: mode === "tap-in" }}
-              style={[
-                styles.modeButton,
-                {
-                  borderColor: mode === "tap-in" ? colors.success : colors.border,
-                  backgroundColor: mode === "tap-in" ? colors.success : colors.surface,
-                },
-              ]}
-            >
-              <MaterialIcons
-                name="login"
-                size={24}
-                color={mode === "tap-in" ? "#FFFFFF" : colors.muted}
-              />
-              <Text
-                style={[
-                  styles.modeLabel,
-                  { color: mode === "tap-in" ? "#FFFFFF" : colors.foreground },
-                ]}
-              >
-                TAP IN
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={() => setMode("tap-out")}
-              accessibilityRole="button"
-              accessibilityLabel="Tap out mode"
-              accessibilityState={{ selected: mode === "tap-out" }}
-              style={[
-                styles.modeButton,
-                {
-                  borderColor: mode === "tap-out" ? colors.error : colors.border,
-                  backgroundColor: mode === "tap-out" ? colors.error : colors.surface,
-                },
-              ]}
-            >
-              <MaterialIcons
-                name="logout"
-                size={24}
-                color={mode === "tap-out" ? "#FFFFFF" : colors.muted}
-              />
-              <Text
-                style={[
-                  styles.modeLabel,
-                  { color: mode === "tap-out" ? "#FFFFFF" : colors.foreground },
-                ]}
-              >
-                TAP OUT
-              </Text>
-            </Pressable>
+          {/* One tap — the backend detects entry vs exit automatically. */}
+          <View style={styles.hintRow}>
+            <MaterialIcons name="contactless" size={18} color={colors.primary} />
+            <Text style={[styles.hintText, { color: colors.muted }]}>
+              Scan any passenger — check-in or check-out is detected automatically.
+            </Text>
           </View>
 
           {/* Camera / fallback */}
@@ -310,11 +261,7 @@ export default function ScanScreen() {
                 <View style={styles.cameraOverlay} pointerEvents="none">
                   <View style={styles.frame} />
                   <Text style={styles.overlayHint}>
-                    {processing
-                      ? "Processing…"
-                      : mode === "tap-in"
-                        ? "Scan passenger QR to board"
-                        : "Scan passenger QR to drop off"}
+                    {processing ? "Processing…" : "Scan passenger QR"}
                   </Text>
                 </View>
               </>
