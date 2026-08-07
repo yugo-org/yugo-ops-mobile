@@ -21,7 +21,8 @@ import {
   useVehicleDevice,
 } from "@/hooks/queries/use-assignment";
 import { useActiveRun, useEndRun, useStartRun } from "@/hooks/queries/use-vehicle-trip";
-import { useRouteBusPositions } from "@/hooks/queries/use-tracking";
+import { useRouteBusPositions, useBusPosition } from "@/hooks/queries/use-tracking";
+import { useActivePassengers } from "@/hooks/queries/use-passengers";
 import { useOfflineSync } from "@/hooks/use-offline-sync";
 import { MaterialIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -29,6 +30,21 @@ import { LinearGradient } from "expo-linear-gradient";
 function formatTime(iso: string | null | undefined): string {
   if (!iso) return "—";
   return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+/** GPS tracking status of the operator's own bus, from its last reported position. */
+function gpsStatus(
+  observedAt: string | null | undefined,
+): { label: string; tone: "live" | "stale" | "off" } {
+  if (!observedAt) return { label: "No GPS signal from your bus", tone: "off" };
+  const ageMs = Date.now() - new Date(observedAt).getTime();
+  const ageS = Math.round(ageMs / 1000);
+  if (ageS < 45) return { label: "GPS live", tone: "live" };
+  if (ageS < 300) {
+    const ago = ageS < 60 ? `${ageS}s` : `${Math.round(ageS / 60)}m`;
+    return { label: `GPS last seen ${ago} ago`, tone: "stale" };
+  }
+  return { label: "GPS offline — device not reporting", tone: "off" };
 }
 
 export default function DutyScreen() {
@@ -45,6 +61,10 @@ export default function DutyScreen() {
   const positionsQuery = useRouteBusPositions(assignment?.route.routeId, {
     poll: Boolean(activeRun),
   });
+  const ownBusId = assignment?.vehicle.vehicleId;
+  const ownPositionQuery = useBusPosition(ownBusId, { poll: Boolean(activeRun) });
+  const gps = gpsStatus(ownPositionQuery.data?.observedAt);
+  const { passengers } = useActivePassengers(ownBusId, { poll: Boolean(activeRun) });
   const { width } = useWindowDimensions();
   const [refreshing, setRefreshing] = useState(false);
 
@@ -116,6 +136,22 @@ export default function DutyScreen() {
       width: 10,
       height: 10,
       borderRadius: 5,
+    },
+    gpsRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      marginBottom: 8,
+    },
+    gpsDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+    },
+    gpsText: {
+      color: colors.background,
+      fontSize: 12,
+      fontWeight: "600",
     },
     assignmentCard: {
       borderRadius: isSmallScreen ? 14 : 16,
@@ -337,6 +373,24 @@ export default function DutyScreen() {
                 <Text style={styles.dutyBadgeText}>RUN IN PROGRESS</Text>
               </View>
             )}
+            {onDuty && (
+              <View style={styles.gpsRow}>
+                <View
+                  style={[
+                    styles.gpsDot,
+                    {
+                      backgroundColor:
+                        gps.tone === "live"
+                          ? colors.success
+                          : gps.tone === "stale"
+                            ? colors.warning
+                            : colors.error,
+                    },
+                  ]}
+                />
+                <Text style={styles.gpsText}>{gps.label}</Text>
+              </View>
+            )}
             <Text style={styles.assignmentLabel}>Today&apos;s Assignment</Text>
             <Text style={styles.assignmentRoute}>
               {assignment.route.code} · {assignment.route.name}
@@ -442,9 +496,9 @@ export default function DutyScreen() {
           >
             <MaterialIcons name="people" size={isSmallScreen ? 24 : 28} color={colors.primary} />
             <Text style={styles.quickActionLabel}>On Board</Text>
-            {taps.length > 0 && (
+            {passengers.length > 0 && (
               <View style={styles.quickActionBadge}>
-                <Text style={styles.quickActionBadgeText}>{taps.length}</Text>
+                <Text style={styles.quickActionBadgeText}>{passengers.length}</Text>
               </View>
             )}
           </Pressable>
@@ -490,6 +544,7 @@ export default function DutyScreen() {
               <PositionsMap
                 stops={stopsQuery.data ?? []}
                 positions={positionsQuery.data ?? []}
+                ownBusId={ownBusId}
                 height={isSmallScreen ? 220 : 280}
               />
             </View>

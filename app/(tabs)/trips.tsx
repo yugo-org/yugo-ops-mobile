@@ -13,7 +13,7 @@ import { ScreenContainer } from "@/components/screen-container";
 import { useColors } from "@/hooks/use-colors";
 import { useCurrentAssignment } from "@/hooks/queries/use-assignment";
 import { useActivePassengers } from "@/hooks/queries/use-passengers";
-import { useActiveRun } from "@/hooks/queries/use-vehicle-trip";
+import { useActiveRun, useRunHistory } from "@/hooks/queries/use-vehicle-trip";
 import { useOfflineSync } from "@/hooks/use-offline-sync";
 import { MaterialIcons } from "@expo/vector-icons";
 
@@ -31,6 +31,10 @@ export default function TripsScreen() {
   const colors = useColors();
   const { assignment } = useCurrentAssignment();
   const { activeRun, runHistory } = useActiveRun();
+  const runsQuery = useRunHistory();
+  // Server history is authoritative and survives reinstall; fall back to
+  // device-local runs when offline or before the first fetch.
+  const runs = runsQuery.data?.content?.length ? runsQuery.data.content : runHistory;
   const passengersQuery = useActivePassengers(assignment?.vehicle.vehicleId, {
     poll: Boolean(activeRun),
   });
@@ -268,10 +272,10 @@ export default function TripsScreen() {
           </Pressable>
         )}
 
-        {/* Run history (local) */}
+        {/* Run history (server, with offline fallback) */}
         <Text style={styles.sectionTitle}>Recent runs</Text>
         <View style={styles.listContainer}>
-          {runHistory.length === 0 ? (
+          {runs.length === 0 ? (
             <View style={styles.emptyState}>
               <MaterialIcons name="route" size={40} color={colors.muted} />
               <Text style={styles.emptyTitle}>No runs yet</Text>
@@ -280,7 +284,7 @@ export default function TripsScreen() {
               </Text>
             </View>
           ) : (
-            runHistory.map((run) => (
+            runs.map((run) => (
               <View key={run.tripId} style={styles.rowCard}>
                 <View style={[styles.rowIcon, { backgroundColor: colors.muted }]}>
                   <MaterialIcons

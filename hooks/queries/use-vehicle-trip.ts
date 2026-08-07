@@ -1,4 +1,4 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import * as vehicleTripService from "@/lib/api/services/vehicle-trip.service";
 import { useDutyStore } from "@/lib/stores/duty-store";
@@ -6,9 +6,9 @@ import type { AssignmentDetailDTO } from "@/lib/api/types";
 import { useAuthStore } from "@/lib/stores/auth-store";
 
 /**
- * The run (vehicle trip) currently in progress, restored from device storage.
- * The gateway does not let OPERATOR roles list vehicle trips, so the active
- * run is whatever this device started and has not yet ended.
+ * The run (vehicle trip) currently in progress. Tracked in device storage for
+ * instant availability (start returns it); use useRunHistory() for the
+ * server-backed list of this operator's past runs.
  */
 export function useActiveRun() {
   const activeRun = useDutyStore((state) => state.activeRun);
@@ -21,6 +21,19 @@ export function useActiveRun() {
   }, [loaded, load]);
 
   return { activeRun, runHistory, loaded };
+}
+
+/**
+ * This operator's own runs from the server — survives reinstall / new device.
+ * The gateway + VehicleTripController allow an OPERATOR to list their own trips.
+ */
+export function useRunHistory() {
+  const operatorId = useAuthStore((state) => state.user?.id);
+  return useQuery({
+    queryKey: ["vehicleTrips", "mine", operatorId ?? "none"],
+    queryFn: () => vehicleTripService.getVehicleTrips({ operatorId: operatorId!, size: 20 }),
+    enabled: Boolean(operatorId),
+  });
 }
 
 /** Start a run on the assigned vehicle + route. */

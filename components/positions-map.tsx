@@ -7,11 +7,13 @@ import type { BusPosition, RouteStop } from "@/lib/api/types";
 interface PositionsMapProps {
   stops: RouteStop[];
   positions: BusPosition[];
+  /** The operator's own vehicle id — its marker is highlighted and labelled "Your bus". */
+  ownBusId?: string;
   height?: number;
 }
 
 /** Live buses on the operator's route, with the stop sequence drawn as a line. */
-export function PositionsMap({ stops, positions, height = 260 }: PositionsMapProps) {
+export function PositionsMap({ stops, positions, ownBusId, height = 260 }: PositionsMapProps) {
   const colors = useColors();
 
   const region = useMemo(() => {
@@ -55,15 +57,18 @@ export function PositionsMap({ stops, positions, height = 260 }: PositionsMapPro
             tracksViewChanges={false}
           />
         ))}
-        {positions.map((bus) => (
-          <Marker
-            key={bus.busId}
-            coordinate={{ latitude: bus.lat, longitude: bus.lon }}
-            title={bus.busId}
-            description={`Seen ${new Date(bus.observedAt).toLocaleTimeString()}`}
-            pinColor={colors.primary}
-          />
-        ))}
+        {positions.map((bus) => {
+          const isOwn = ownBusId != null && bus.busId === ownBusId;
+          return (
+            <Marker
+              key={bus.busId}
+              coordinate={{ latitude: bus.lat, longitude: bus.lon }}
+              title={isOwn ? "Your bus" : bus.busId}
+              description={`Seen ${new Date(bus.observedAt).toLocaleTimeString()}`}
+              pinColor={isOwn ? colors.success : colors.primary}
+            />
+          );
+        })}
       </MapView>
     </View>
   );
