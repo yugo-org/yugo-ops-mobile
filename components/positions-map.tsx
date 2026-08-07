@@ -16,6 +16,17 @@ interface PositionsMapProps {
 export function PositionsMap({ stops, positions, ownBusId, height = 260 }: PositionsMapProps) {
   const colors = useColors();
 
+  // The route feed returns the whole trail (many points per bus); render one
+  // marker per bus — its latest fix — so keys stay unique.
+  const latestPerBus = useMemo(() => {
+    const map = new Map<string, BusPosition>();
+    for (const p of positions) {
+      const cur = map.get(p.busId);
+      if (!cur || new Date(p.observedAt) > new Date(cur.observedAt)) map.set(p.busId, p);
+    }
+    return [...map.values()];
+  }, [positions]);
+
   const region = useMemo(() => {
     const points = stops.length
       ? stops.map((s) => ({ lat: s.latitude, lon: s.longitude }))
@@ -57,7 +68,7 @@ export function PositionsMap({ stops, positions, ownBusId, height = 260 }: Posit
             tracksViewChanges={false}
           />
         ))}
-        {positions.map((bus) => {
+        {latestPerBus.map((bus) => {
           const isOwn = ownBusId != null && bus.busId === ownBusId;
           return (
             <Marker
