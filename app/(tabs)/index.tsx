@@ -32,6 +32,20 @@ function formatTime(iso: string | null | undefined): string {
   return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
+/** A shift window; includes the date on each end when the shift spans more than a day. */
+function formatShift(start: string | null | undefined, end: string | null | undefined): string {
+  if (!start) return "—";
+  const s = new Date(start);
+  if (!end) return formatTime(start);
+  const e = new Date(end);
+  const sameDay = s.toDateString() === e.toDateString();
+  const dt = (d: Date) =>
+    sameDay
+      ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      : d.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  return `${dt(s)} – ${dt(e)}`;
+}
+
 /** GPS tracking status of the operator's own bus, from its last reported position. */
 function gpsStatus(
   observedAt: string | null | undefined,
@@ -405,7 +419,7 @@ export default function DutyScreen() {
             <View style={styles.assignmentMetaRow}>
               <MaterialIcons name="schedule" size={16} color={colors.background} />
               <Text style={styles.assignmentMeta}>
-                Shift {formatTime(assignment.startTime)} – {formatTime(assignment.endTime)}
+                Shift {formatShift(assignment.startTime, assignment.endTime)}
               </Text>
             </View>
             <View style={styles.runButtonRow}>
