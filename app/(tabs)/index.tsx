@@ -7,8 +7,8 @@ import {
   useWindowDimensions,
   RefreshControl,
   ActivityIndicator,
-  Alert,
-} from "react-native";
+  } from "react-native";
+import { showAlert } from "@/lib/alert";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { ScreenContainer } from "@/components/screen-container";
@@ -25,15 +25,6 @@ import { useRouteBusPositions } from "@/hooks/queries/use-tracking";
 import { useOfflineSync } from "@/hooks/use-offline-sync";
 import { MaterialIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-
-function getInitials(fullName: string): string {
-  return fullName
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word[0].toUpperCase())
-    .join("");
-}
 
 function formatTime(iso: string | null | undefined): string {
   if (!iso) return "—";
@@ -71,13 +62,13 @@ export default function DutyScreen() {
     if (!assignment) return;
     startRun.mutate(assignment, {
       onError: (error) =>
-        Alert.alert("Could not start run", error instanceof Error ? error.message : "Try again."),
+        showAlert("Could not start run", error instanceof Error ? error.message : "Try again."),
     });
   };
 
   const handleEnd = () => {
     if (!activeRun) return;
-    Alert.alert("End run?", "Passengers still on board should tap out first.", [
+    showAlert("End run?", "Passengers still on board should tap out first.", [
       { text: "Keep driving", style: "cancel" },
       {
         text: "End run",
@@ -87,7 +78,7 @@ export default function DutyScreen() {
             { tripId: activeRun.tripId, vehicleId: activeRun.vehicleId },
             {
               onError: (error) =>
-                Alert.alert(
+                showAlert(
                   "Could not end run",
                   error instanceof Error ? error.message : "Try again.",
                 ),
@@ -103,7 +94,7 @@ export default function DutyScreen() {
       justifyContent: "space-between",
       alignItems: "center",
       marginBottom: isSmallScreen ? 16 : 24,
-      marginTop: 8,
+      marginTop: 16,
       paddingHorizontal: horizontalPadding,
     },
     greeting: {
@@ -125,19 +116,6 @@ export default function DutyScreen() {
       width: 10,
       height: 10,
       borderRadius: 5,
-    },
-    profileButton: {
-      width: isSmallScreen ? 40 : 44,
-      height: isSmallScreen ? 40 : 44,
-      borderRadius: isSmallScreen ? 20 : 22,
-      backgroundColor: colors.primary,
-      justifyContent: "center",
-      alignItems: "center",
-    },
-    profileInitials: {
-      fontSize: isSmallScreen ? 14 : 16,
-      fontWeight: "700",
-      color: colors.background,
     },
     assignmentCard: {
       borderRadius: isSmallScreen ? 14 : 16,
@@ -337,15 +315,6 @@ export default function DutyScreen() {
               style={[styles.onlineDot, { backgroundColor: online ? colors.success : colors.error }]}
               accessibilityLabel={online ? "Online" : "Offline"}
             />
-            <Pressable
-              style={styles.profileButton}
-              onPress={() => router.push("/(tabs)/profile")}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Open profile"
-            >
-              <Text style={styles.profileInitials}>{getInitials(user.fullName)}</Text>
-            </Pressable>
           </View>
         </View>
 
