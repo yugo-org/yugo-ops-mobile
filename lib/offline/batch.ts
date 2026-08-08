@@ -8,8 +8,13 @@ import type { OfflineTripRecord } from "@/lib/api/types";
 export interface QueuedTap extends OfflineTripRecord {
   /** Wallet hold backing this offline tap (from the passenger's hold token). */
   holdId: string;
+  /** The signed ticket itself — the server verifies it before settling. */
+  holdToken: string;
   /** Registered tap device that recorded the tap. */
   conductorDeviceId: string;
+  /** Who gets paid for this ride; without these the operator earns nothing. */
+  orgId?: string | null;
+  ownerUserId?: string | null;
   /** When the tap was queued, for display. */
   queuedAt: string;
 }

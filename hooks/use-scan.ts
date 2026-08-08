@@ -22,6 +22,9 @@ export interface ScanContext {
   /** Fare charged for an offline tap (route flat/base fare, NPR). */
   fareNpr: number;
   stops: RouteStop[];
+  /** Who gets paid for offline rides — without these the operator earns nothing. */
+  orgId?: string | null;
+  ownerUserId?: string | null;
 }
 
 export interface ScanResult {
@@ -137,12 +140,16 @@ export function useScan(context: ScanContext | null) {
         await enqueue({
           clientTripUuid: Crypto.randomUUID(),
           holdId: hold.hid,
+          // The ticket itself travels with the tap so the server can verify it at sync.
+          holdToken: qrToken,
           userId: hold.uid,
           routeId: context!.routeId,
           boardStopId: stopId,
           fareNpr: context!.fareNpr,
           boardedAt: new Date().toISOString(),
           conductorDeviceId: context!.deviceId,
+          orgId: context!.orgId ?? null,
+          ownerUserId: context!.ownerUserId ?? null,
         });
         return {
           ok: true,

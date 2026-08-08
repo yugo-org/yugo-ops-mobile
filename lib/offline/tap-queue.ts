@@ -100,14 +100,26 @@ export const useTapQueueStore = create<TapQueueState>((set, get) => ({
       let failedGroups = 0;
 
       for (const group of groups.values()) {
-        const { holdId, userId, conductorDeviceId } = group[0];
+        const { holdId, userId, conductorDeviceId, holdToken, orgId, ownerUserId } = group[0];
         try {
           const response = await tripService.syncBatch({
             holdId,
             userId,
             conductorDeviceId,
+            // The server verifies this ticket and pays the operator from it.
+            holdToken,
+            orgId,
+            ownerUserId,
             trips: group.map(
-              ({ holdId: _h, conductorDeviceId: _d, queuedAt: _q, ...record }) => record,
+              ({
+                holdId: _h,
+                holdToken: _t,
+                conductorDeviceId: _d,
+                orgId: _o,
+                ownerUserId: _w,
+                queuedAt: _q,
+                ...record
+              }) => record,
             ),
           });
           responses.push(response);

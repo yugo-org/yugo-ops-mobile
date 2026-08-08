@@ -6,6 +6,7 @@ function tap(overrides: Partial<QueuedTap>): QueuedTap {
   return {
     clientTripUuid: "uuid-1",
     holdId: "hold-1",
+    holdToken: "signed-ticket-token",
     userId: "user-1",
     routeId: "route-1",
     boardStopId: "stop-1",

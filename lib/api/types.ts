@@ -258,8 +258,10 @@ export interface BatchSyncRequest {
   userId: string;
   conductorDeviceId: string;
   trips: OfflineTripRecord[];
-  orgId?: string;
-  ownerUserId?: string;
+  /** The signed ticket these trips were sold against; the server verifies it. */
+  holdToken?: string;
+  orgId?: string | null;
+  ownerUserId?: string | null;
 }
 
 export interface TripSyncResult {

@@ -54,6 +54,8 @@ export default function ScanScreen() {
       deviceId: device.deviceId,
       fareNpr: route.fareMode === "FLAT" ? (route.flatFare ?? route.baseFare) : route.baseFare,
       stops: stopsQuery.data ?? [],
+      orgId: assignment.vehicle.orgId,
+      ownerUserId: assignment.vehicle.ownerUserId,
     };
   }, [assignment, device, activeRun, stopsQuery.data]);
 
