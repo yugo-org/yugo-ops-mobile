@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import * as vehicleTripService from "@/lib/api/services/vehicle-trip.service";
 import { useDutyStore } from "@/lib/stores/duty-store";
@@ -6,12 +6,13 @@ import type { AssignmentDetailDTO } from "@/lib/api/types";
 import { useAuthStore } from "@/lib/stores/auth-store";
 
 /**
- * The run (vehicle trip) currently in progress. Tracked in device storage for
- * instant availability (start returns it); use useRunHistory() for the
- * server-backed list of this operator's past runs.
+ * The run currently in progress. The SERVER is the source of truth (so on-duty
+ * shows on any device, not just the one that started it); the local duty-store is
+ * a fallback for offline and instant post-start feedback.
  */
 export function useActiveRun() {
-  const activeRun = useDutyStore((state) => state.activeRun);
+  const operatorId = useAuthStore((state) => state.user?.id);
+  const localActiveRun = useDutyStore((state) => state.activeRun);
   const runHistory = useDutyStore((state) => state.runHistory);
   const loaded = useDutyStore((state) => state.loaded);
   const load = useDutyStore((state) => state.load);
@@ -20,6 +21,14 @@ export function useActiveRun() {
     if (!loaded) void load();
   }, [loaded, load]);
 
+  const serverQuery = useQuery({
+    queryKey: ["activeRun", operatorId ?? "none"],
+    queryFn: () => vehicleTripService.getActiveRun(),
+    enabled: Boolean(operatorId),
+    refetchInterval: 30_000,
+  });
+
+  const activeRun = serverQuery.data ?? localActiveRun;
   return { activeRun, runHistory, loaded };
 }
 
@@ -40,6 +49,7 @@ export function useRunHistory() {
 export function useStartRun() {
   const operatorId = useAuthStore((state) => state.user?.id);
   const startRun = useDutyStore((state) => state.startRun);
+  const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (assignment: AssignmentDetailDTO) =>
@@ -50,7 +60,10 @@ export function useStartRun() {
         routeId: assignment.route.routeId,
         assignmentId: assignment.assignmentId,
       }),
-    onSuccess: (run) => void startRun(run),
+    onSuccess: (run) => {
+      void startRun(run);
+      void queryClient.invalidateQueries({ queryKey: ["activeRun"] });
+    },
   });
 }
 
@@ -58,10 +71,14 @@ export function useStartRun() {
 export function useEndRun() {
   const operatorId = useAuthStore((state) => state.user?.id);
   const endRun = useDutyStore((state) => state.endRun);
+  const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: ({ tripId, vehicleId, notes }: { tripId: string; vehicleId: string; notes?: string }) =>
       vehicleTripService.endVehicleTrip({ tripId, vehicleId, operatorId, notes }),
-    onSuccess: (run) => void endRun(run),
+    onSuccess: (run) => {
+      void endRun(run);
+      void queryClient.invalidateQueries({ queryKey: ["activeRun"] });
+    },
   });
 }

@@ -35,6 +35,22 @@ export async function endVehicleTrip(
   return data;
 }
 
+/**
+ * This operator's active run from the server (IN_PROGRESS trip where they are the
+ * driver or conductor). Source of truth so on-duty state is the same on any device.
+ */
+export async function getActiveRun(): Promise<VehicleTripResponse | null> {
+  if (env.useMocks) {
+    await mocks.mockDelay();
+    return mocks.mockActiveVehicleTrip;
+  }
+  // Caller resolved from the gateway X-User-Id header; matches driver OR conductor.
+  const res = await apiClient.get<VehicleTripResponse>(`${BASE}/active`, {
+    validateStatus: (s) => s === 200 || s === 204,
+  });
+  return res.status === 204 ? null : res.data;
+}
+
 export async function getVehicleTrips(
   params?: PageParams & { vehicleId?: string; operatorId?: string; status?: VehicleTripStatus },
 ): Promise<Page<VehicleTripResponse>> {
