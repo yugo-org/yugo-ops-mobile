@@ -21,7 +21,7 @@ import {
   useVehicleDevice,
 } from "@/hooks/queries/use-assignment";
 import { useActiveRun, useEndRun, useStartRun } from "@/hooks/queries/use-vehicle-trip";
-import { useRouteBusPositions, useBusPosition } from "@/hooks/queries/use-tracking";
+import { useRouteBusPositions, useVehiclePosition } from "@/hooks/queries/use-tracking";
 import { useActivePassengers } from "@/hooks/queries/use-passengers";
 import { useOfflineSync } from "@/hooks/use-offline-sync";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -76,10 +76,16 @@ export default function DutyScreen() {
   const positionsQuery = useRouteBusPositions(assignment?.route.routeId, {
     poll: Boolean(activeRun),
   });
-  const ownBusId = assignment?.vehicle.vehicleId;
-  const ownPositionQuery = useBusPosition(ownBusId, { poll: Boolean(activeRun) });
+  // The tracker's id is its own thing (e.g. "BUS-001"); resolve it from the vehicle so the
+  // GPS banner and the "your bus" marker refer to the same device.
+  const ownVehicleId = assignment?.vehicle.vehicleId;
+  const ownPositionQuery = useVehiclePosition(ownVehicleId, { poll: Boolean(activeRun) });
+  const ownBusId = ownPositionQuery.data?.busId;
   const gps = gpsStatus(ownPositionQuery.data?.observedAt);
-  const { passengers } = useActivePassengers(ownBusId, { poll: Boolean(activeRun) });
+  const { passengers } = useActivePassengers(ownVehicleId, { poll: Boolean(activeRun) });
+
+  // The feed carries the whole trail, so count distinct buses rather than points.
+  const busCount = new Set((positionsQuery.data ?? []).map((p) => p.busId)).size;
   const { width } = useWindowDimensions();
   const [refreshing, setRefreshing] = useState(false);
 
@@ -290,7 +296,35 @@ export default function DutyScreen() {
     },
     mapContainer: {
       marginHorizontal: horizontalPadding,
+      marginBottom: 10,
+    },
+    mapLegend: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 16,
+      marginHorizontal: horizontalPadding,
       marginBottom: 24,
+    },
+    legendItem: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+    },
+    legendPin: {
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+    },
+    legendDot: {
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+      borderWidth: 2,
+      backgroundColor: "transparent",
+    },
+    legendText: {
+      fontSize: 12,
+      color: colors.muted,
     },
     warnCard: {
       flexDirection: "row",
@@ -551,7 +585,9 @@ export default function DutyScreen() {
         {/* Live route map */}
         {assignment && (
           <>
-            <Text style={styles.sectionTitle}>Buses on {assignment.route.code}</Text>
+            <Text style={styles.sectionTitle}>
+              {assignment.route.code} · {busCount === 1 ? "1 bus" : `${busCount} buses`} running
+            </Text>
             <View style={styles.mapContainer}>
               <PositionsMap
                 stops={stopsQuery.data ?? []}
@@ -559,6 +595,20 @@ export default function DutyScreen() {
                 ownBusId={ownBusId}
                 height={isSmallScreen ? 220 : 280}
               />
+            </View>
+            <View style={styles.mapLegend}>
+              <View style={styles.legendItem}>
+                <View style={[styles.legendPin, { backgroundColor: colors.success }]} />
+                <Text style={styles.legendText}>Your bus</Text>
+              </View>
+              <View style={styles.legendItem}>
+                <View style={[styles.legendPin, { backgroundColor: colors.primary }]} />
+                <Text style={styles.legendText}>Other buses</Text>
+              </View>
+              <View style={styles.legendItem}>
+                <View style={[styles.legendDot, { borderColor: colors.primary }]} />
+                <Text style={styles.legendText}>Stops</Text>
+              </View>
             </View>
           </>
         )}

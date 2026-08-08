@@ -7,7 +7,7 @@ import type { BusPosition, RouteStop } from "@/lib/api/types";
 interface PositionsMapProps {
   stops: RouteStop[];
   positions: BusPosition[];
-  /** The operator's own vehicle id — its marker is highlighted and labelled "Your bus". */
+  /** The operator's own tracker id — its marker is highlighted and labelled "Your bus". */
   ownBusId?: string;
   height?: number;
 }
@@ -59,14 +59,21 @@ export function PositionsMap({ stops, positions, ownBusId, height = 260 }: Posit
             strokeWidth={3}
           />
         )}
+        {/*
+          Stops are drawn as small dots, not pins. A pin reads as a vehicle, and a route with
+          thirty stops and one bus otherwise looks like a road full of buses.
+        */}
         {stops.map((stop) => (
           <Marker
             key={stop.stopId}
             coordinate={{ latitude: stop.latitude, longitude: stop.longitude }}
             title={stop.stopName}
-            pinColor={colors.muted}
+            description="Stop"
+            anchor={{ x: 0.5, y: 0.5 }}
             tracksViewChanges={false}
-          />
+          >
+            <View style={[styles.stopDot, { borderColor: colors.primary, backgroundColor: colors.background }]} />
+          </Marker>
         ))}
         {latestPerBus.map((bus) => {
           const isOwn = ownBusId != null && bus.busId === ownBusId;
@@ -77,6 +84,7 @@ export function PositionsMap({ stops, positions, ownBusId, height = 260 }: Posit
               title={isOwn ? "Your bus" : bus.busId}
               description={`Seen ${new Date(bus.observedAt).toLocaleTimeString()}`}
               pinColor={isOwn ? colors.success : colors.primary}
+              zIndex={isOwn ? 3 : 2}
             />
           );
         })}
@@ -90,5 +98,11 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     overflow: "hidden",
+  },
+  stopDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    borderWidth: 2,
   },
 });

@@ -24,3 +24,18 @@ export async function getBusPosition(busId: string): Promise<BusPosition | null>
   const response = await apiClient.get<BusPosition>(`/api/v1/tracking/buses/${busId}/position`);
   return response.status === 204 ? null : response.data;
 }
+
+/**
+ * Latest position of the tracker mounted on a vehicle. An operator knows which vehicle
+ * they are driving, not which tracker is bolted to it, so the lookup is by vehicle id.
+ */
+export async function getVehiclePosition(vehicleId: string): Promise<BusPosition | null> {
+  if (env.useMocks) {
+    await mocks.mockDelay(300);
+    return { ...mocks.mockBusPositions[0], observedAt: new Date().toISOString() };
+  }
+  const response = await apiClient.get<BusPosition>(
+    `/api/v1/tracking/vehicles/${vehicleId}/position`,
+  );
+  return response.status === 204 ? null : response.data;
+}
