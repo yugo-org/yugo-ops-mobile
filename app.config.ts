@@ -44,6 +44,8 @@ const config: ExpoConfig = {
   plugins: [
     "expo-router",
     "expo-secure-store",
+    "expo-font",
+    "expo-web-browser",
     [
       "expo-camera",
       {

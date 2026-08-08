@@ -19,7 +19,7 @@ import { LinearGradient } from "expo-linear-gradient";
 
 function formatNpr(value: unknown): string {
   const num = typeof value === "number" ? value : Number(value);
-  return Number.isFinite(num) ? `NPR ${num.toFixed(2)}` : "NPR --.--";
+  return `NPR ${(Number.isFinite(num) ? num : 0).toFixed(2)}`;
 }
 
 function entryLabel(entry: PlatformLedgerEntryDto): string {
