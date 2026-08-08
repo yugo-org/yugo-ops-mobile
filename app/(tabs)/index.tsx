@@ -26,6 +26,7 @@ import { useActivePassengers } from "@/hooks/queries/use-passengers";
 import { useOfflineSync } from "@/hooks/use-offline-sync";
 import { MaterialIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
+import { ErrorState } from "@/components/ui/error-state";
 
 function formatTime(iso: string | null | undefined): string {
   if (!iso) return "—";
@@ -65,7 +66,7 @@ export default function DutyScreen() {
   const colors = useColors();
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
-  const { assignment, isLoading, refetch } = useCurrentAssignment();
+  const { assignment, isLoading, isError, refetch } = useCurrentAssignment();
   const { device } = useVehicleDevice(assignment?.vehicle.vehicleId);
   const stopsQuery = useRouteStops(assignment?.route.routeId);
   const { activeRun } = useActiveRun();
@@ -314,13 +315,6 @@ export default function DutyScreen() {
       paddingVertical: 32,
       paddingHorizontal: horizontalPadding,
     },
-    emptyTitle: {
-      fontSize: isSmallScreen ? 14 : 16,
-      fontWeight: "600",
-      color: colors.foreground,
-      marginTop: 12,
-      marginBottom: 4,
-    },
     emptyHint: {
       fontSize: isSmallScreen ? 12 : 13,
       color: colors.muted,
@@ -374,6 +368,11 @@ export default function DutyScreen() {
             <ActivityIndicator color={colors.primary} />
             <Text style={styles.emptyHint}>Loading your assignment…</Text>
           </View>
+        ) : isError ? (
+          <ErrorState
+            message="We could not reach the server to load your assignment. Check your connection and try again."
+            onRetry={() => void refetch()}
+          />
         ) : assignment ? (
           <LinearGradient
             colors={[colors.primary, colors.primaryLight]}
@@ -468,14 +467,13 @@ export default function DutyScreen() {
             </View>
           </LinearGradient>
         ) : (
-          <View style={styles.emptyState}>
-            <MaterialIcons name="event-busy" size={40} color={colors.muted} />
-            <Text style={styles.emptyTitle}>No assignment today</Text>
-            <Text style={styles.emptyHint}>
-              You have no vehicle or route assigned right now. Pull down to check again, or contact
-              your manager.
-            </Text>
-          </View>
+          <ErrorState
+            icon="event-busy"
+            title="No assignment today"
+            message="A manager must assign you to a bus and route before you can start a run. Once they have, check again."
+            actionLabel="Check again"
+            onRetry={() => void refetch()}
+          />
         )}
 
         {/* Missing device warning */}

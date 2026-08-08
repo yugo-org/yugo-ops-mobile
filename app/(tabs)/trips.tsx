@@ -17,6 +17,7 @@ import { useActivePassengers } from "@/hooks/queries/use-passengers";
 import { useActiveRun, useRunHistory } from "@/hooks/queries/use-vehicle-trip";
 import { useOfflineSync } from "@/hooks/use-offline-sync";
 import { MaterialIcons } from "@expo/vector-icons";
+import { ErrorState } from "@/components/ui/error-state";
 
 function formatTime(iso: string | null | undefined): string {
   if (!iso) return "—";
@@ -31,8 +32,9 @@ function formatDate(iso: string | null | undefined): string {
 export default function TripsScreen() {
   const colors = useColors();
   const router = useRouter();
-  const { assignment } = useCurrentAssignment();
-  const { activeRun, runHistory } = useActiveRun();
+  const assignmentQuery = useCurrentAssignment();
+  const assignment = assignmentQuery.assignment;
+  const { activeRun, runHistory, refetch: refetchActiveRun } = useActiveRun();
   const runsQuery = useRunHistory();
   // Server history is authoritative and survives reinstall; fall back to
   // device-local runs when offline or before the first fetch.
@@ -49,7 +51,12 @@ export default function TripsScreen() {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await passengersQuery.refetch();
+    await Promise.all([
+      assignmentQuery.refetch(),
+      refetchActiveRun(),
+      passengersQuery.refetch(),
+      runsQuery.refetch(),
+    ]);
     setRefreshing(false);
   };
 
@@ -179,7 +186,15 @@ export default function TripsScreen() {
         {/* On-board passengers */}
         <Text style={styles.sectionTitle}>On board now</Text>
         <View style={styles.listContainer}>
-          {!assignment ? (
+          {assignmentQuery.isError || passengersQuery.isError ? (
+            <ErrorState
+              message="We could not load who is on board. Check your connection and try again."
+              onRetry={() => {
+                void assignmentQuery.refetch();
+                void passengersQuery.refetch();
+              }}
+            />
+          ) : !assignment ? (
             <View style={styles.emptyState}>
               <MaterialIcons name="directions-bus" size={40} color={colors.muted} />
               <Text style={styles.emptyTitle}>No vehicle assigned</Text>
@@ -281,7 +296,12 @@ export default function TripsScreen() {
         {/* Run history (server, with offline fallback) */}
         <Text style={styles.sectionTitle}>Recent runs</Text>
         <View style={styles.listContainer}>
-          {runs.length === 0 ? (
+          {runsQuery.isError && runs.length === 0 ? (
+            <ErrorState
+              message="We could not load your run history. Check your connection and try again."
+              onRetry={() => void runsQuery.refetch()}
+            />
+          ) : runs.length === 0 ? (
             <View style={styles.emptyState}>
               <MaterialIcons name="route" size={40} color={colors.muted} />
               <Text style={styles.emptyTitle}>No runs yet</Text>

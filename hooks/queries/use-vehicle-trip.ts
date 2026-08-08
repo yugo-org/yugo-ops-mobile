@@ -29,7 +29,7 @@ export function useActiveRun() {
   });
 
   const activeRun = serverQuery.data ?? localActiveRun;
-  return { activeRun, runHistory, loaded };
+  return { activeRun, runHistory, loaded, refetch: serverQuery.refetch };
 }
 
 /**
