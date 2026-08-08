@@ -66,9 +66,13 @@ export function useScan(context: ScanContext | null) {
           return await handleOffline(token, stop?.stopId);
         }
 
+        // A ticket carries its own owner (signed), so it needs no live QR validation —
+        // that's what lets the passenger be offline. A normal one-off QR still does.
+        const ticket = decodeHoldToken(token);
+        const passengerId = ticket ? "" : (await tokenService.validateQrToken(token)).userId;
+
         // One tap: the backend decides entry vs exit and snaps the stop from GPS.
-        const validation = await tokenService.validateQrToken(token);
-        const result = await tripService.tapPassenger(validation.userId, {
+        const result = await tripService.tapPassenger(passengerId, {
           routeId: context.routeId,
           method: "QR",
           lat: coords?.lat,

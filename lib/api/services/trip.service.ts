@@ -56,7 +56,8 @@ export async function tapPassenger(
   }
   const { data } = await apiClient.post<TapResult>(`${BASE}/tap`, {
     ...request,
-    passengerUserId,
+    // Empty for a ticket scan — the signed ticket identifies its own owner.
+    ...(passengerUserId ? { passengerUserId } : {}),
   });
   return data;
 }
