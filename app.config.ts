@@ -81,6 +81,11 @@ const config: ExpoConfig = {
       },
     ],
   ],
+  extra: {
+    eas: {
+      projectId: "0687d7c2-4f21-46fc-8eb3-69992f67fd9d",
+    },
+  },
   experiments: {
     typedRoutes: true,
     reactCompiler: true,

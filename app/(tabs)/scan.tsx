@@ -2,7 +2,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -25,6 +25,7 @@ import {
 import { useActiveRun } from "@/hooks/queries/use-vehicle-trip";
 import { useOfflineSync } from "@/hooks/use-offline-sync";
 import { useScan, type ScanResult } from "@/hooks/use-scan";
+import * as nfcReader from "@/lib/nfc/reader";
 
 export default function ScanScreen() {
   const colors = useColors();
@@ -83,6 +84,27 @@ export default function ScanScreen() {
     },
     [scan, processing],
   );
+
+  // A tapped phone and a scanned QR carry the same signed token, so NFC joins the
+  // pipeline at exactly the point the camera does — everything downstream is shared.
+  const [nfcReady, setNfcReady] = useState(false);
+  useEffect(() => {
+    if (!nfcReader.NFC_SUPPORTED) return;
+    let stop: (() => void) | undefined;
+    let cancelled = false;
+    void (async () => {
+      const available = await nfcReader.isAvailable();
+      if (cancelled || !available) return;
+      setNfcReady(true);
+      stop = await nfcReader.listen((token) => void handleToken(token));
+    })();
+    return () => {
+      cancelled = true;
+      // Leaving the reader registered keeps the NFC hardware awake for the whole shift.
+      stop?.();
+      setNfcReady(false);
+    };
+  }, [handleToken]);
 
   const styles = StyleSheet.create({
     content: {
