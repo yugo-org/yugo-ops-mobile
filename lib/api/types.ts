@@ -325,10 +325,18 @@ export interface PlatformLedgerEntryDto {
 }
 
 /**
- * GET /api/v1/ledger/summary returns a free-form map (backend builds it
- * dynamically). Known keys for OPERATOR: totalCredits, totalDebits, net.
+ * GET /api/v1/ledger/summary. Conductors and drivers resolve to their org's
+ * OPERATOR account, so accountType is the account the totals belong to — not
+ * necessarily the caller.
  */
-export type LedgerSummary = Record<string, unknown>;
+export interface LedgerSummary {
+  totalCredits: number;
+  totalDebits: number;
+  net: number;
+  balance: number;
+  currency: string;
+  accountType: string;
+}
 
 // ---------- Tap tokens & devices (yugo-token) ----------
 

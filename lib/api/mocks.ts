@@ -10,6 +10,7 @@ import type {
   PlatformLedgerEntryDto,
   QrValidateResponse,
   RouteStop,
+  TripDetailResponse,
   TripResponse,
   TripUserResponse,
   UserResponse,
@@ -150,15 +151,23 @@ export const mockStartedPassengerTrip: TripResponse = {
   completedAt: null,
 };
 
-export function mockEndedPassengerTrip(tripId: string): TripResponse {
+export function mockTripDetail(tripId: string): TripDetailResponse {
   return {
     tripId,
-    deviceId: "device-veh-0001",
+    userId: "5f0f7a3e-0000-4000-8000-000000000001",
     status: "COMPLETED",
+    routeId: "route-1",
+    routeCode: "R23",
+    routeName: "Airport – Thamel",
+    fareMode: "DISTANCE",
+    vehicleId: "veh-0001",
     baseFare: 25,
     discountedFare: 25,
+    currency: "NPR",
     startedAt: new Date(Date.now() - 20 * 60_000).toISOString(),
     completedAt: new Date().toISOString(),
+    startStop: { id: "stop-2", name: "Sinamangal", latitude: 27.6957, longitude: 85.3499 },
+    endStop: { id: "stop-5", name: "Thamel", latitude: 27.7154, longitude: 85.3123 },
   };
 }
 
@@ -248,6 +257,9 @@ export const mockLedgerSummary: LedgerSummary = {
   totalCredits: 49.5,
   totalDebits: 4.95,
   net: 44.55,
+  balance: 44.55,
+  currency: "NPR",
+  accountType: "OPERATOR",
 };
 
 export const mockBusPositions: BusPosition[] = [

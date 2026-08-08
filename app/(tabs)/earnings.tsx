@@ -16,10 +16,10 @@ import { useLedgerEntries, useLedgerSummary } from "@/hooks/queries/use-ledger";
 import type { PlatformLedgerEntryDto } from "@/lib/api/types";
 import { MaterialIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
+import { ErrorState } from "@/components/ui/error-state";
 
-function formatNpr(value: unknown): string {
-  const num = typeof value === "number" ? value : Number(value);
-  return `NPR ${(Number.isFinite(num) ? num : 0).toFixed(2)}`;
+function formatNpr(value: number | undefined): string {
+  return `NPR ${(value ?? 0).toFixed(2)}`;
 }
 
 function entryLabel(entry: PlatformLedgerEntryDto): string {
@@ -191,34 +191,46 @@ export default function EarningsScreen() {
         </View>
 
         {/* Net earnings hero card */}
-        <LinearGradient
-          colors={[colors.primary, colors.primaryLight]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.heroCard}
-        >
-          <Text style={styles.heroLabel}>Net Earnings</Text>
-          {summaryQuery.isLoading ? (
-            <Text style={styles.heroValue}>NPR --.--</Text>
-          ) : (
-            <Text style={styles.heroValue}>{formatNpr(summary?.net)}</Text>
-          )}
-          <View style={styles.heroStatsRow}>
-            <View style={styles.heroStat}>
-              <Text style={styles.heroStatLabel}>Earned</Text>
-              <Text style={styles.heroStatValue}>{formatNpr(summary?.totalCredits)}</Text>
+        {summaryQuery.isError ? (
+          <ErrorState
+            message="We could not load your earnings totals. Check your connection and try again."
+            onRetry={() => void summaryQuery.refetch()}
+          />
+        ) : (
+          <LinearGradient
+            colors={[colors.primary, colors.primaryLight]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.heroCard}
+          >
+            <Text style={styles.heroLabel}>Net Earnings</Text>
+            {summaryQuery.isLoading ? (
+              <Text style={styles.heroValue}>NPR --.--</Text>
+            ) : (
+              <Text style={styles.heroValue}>{formatNpr(summary?.net)}</Text>
+            )}
+            <View style={styles.heroStatsRow}>
+              <View style={styles.heroStat}>
+                <Text style={styles.heroStatLabel}>Earned</Text>
+                <Text style={styles.heroStatValue}>{formatNpr(summary?.totalCredits)}</Text>
+              </View>
+              <View style={styles.heroStat}>
+                <Text style={styles.heroStatLabel}>Deductions</Text>
+                <Text style={styles.heroStatValue}>{formatNpr(summary?.totalDebits)}</Text>
+              </View>
             </View>
-            <View style={styles.heroStat}>
-              <Text style={styles.heroStatLabel}>Deductions</Text>
-              <Text style={styles.heroStatValue}>{formatNpr(summary?.totalDebits)}</Text>
-            </View>
-          </View>
-        </LinearGradient>
+          </LinearGradient>
+        )}
 
         {/* Ledger entries */}
         <Text style={styles.sectionTitle}>Ledger</Text>
         <View style={styles.listContainer}>
-          {entriesQuery.isLoading ? (
+          {entriesQuery.isError ? (
+            <ErrorState
+              message="We could not load your ledger. Check your connection and try again."
+              onRetry={() => void entriesQuery.refetch()}
+            />
+          ) : entriesQuery.isLoading ? (
             <View style={styles.emptyState}>
               <ActivityIndicator color={colors.primary} />
             </View>
