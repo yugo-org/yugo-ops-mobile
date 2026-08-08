@@ -17,6 +17,10 @@ export async function getRouteBusPositions(routeId: string): Promise<BusPosition
 
 /** Latest position of a single bus; null when not seen recently (204). */
 export async function getBusPosition(busId: string): Promise<BusPosition | null> {
+  if (env.useMocks) {
+    await mocks.mockDelay(300);
+    return { ...mocks.mockBusPositions[0], busId, observedAt: new Date().toISOString() };
+  }
   const response = await apiClient.get<BusPosition>(`/api/v1/tracking/buses/${busId}/position`);
   return response.status === 204 ? null : response.data;
 }

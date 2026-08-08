@@ -1,12 +1,7 @@
 import { env } from "@/config/env";
 import { apiClient } from "@/lib/api/client";
 import * as mocks from "@/lib/api/mocks";
-import type {
-  AuthResponse,
-  LoginRequest,
-  UpdateProfileRequest,
-  UserResponse,
-} from "@/lib/api/types";
+import type { AuthResponse, LoginRequest, UserResponse } from "@/lib/api/types";
 
 const BASE = "/api/v1/auth";
 
@@ -16,19 +11,6 @@ export async function login(request: LoginRequest): Promise<AuthResponse> {
     return mocks.mockAuthResponse;
   }
   const { data } = await apiClient.post<AuthResponse>(`${BASE}/login`, request);
-  return data;
-}
-
-/**
- * Refresh the session. The backend reads the refresh token from the
- * "session-id" cookie; React Native doesn't persist HttpOnly cookies, so we
- * send the stored token explicitly. Normally handled automatically by the
- * API client's 401 interceptor — call directly only for proactive refresh.
- */
-export async function refresh(refreshToken: string): Promise<AuthResponse> {
-  const { data } = await apiClient.post<AuthResponse>(`${BASE}/refresh`, undefined, {
-    headers: { Cookie: `session-id=${refreshToken}` },
-  });
   return data;
 }
 
@@ -60,16 +42,4 @@ export async function resetPassword(
   await apiClient.post(`${BASE}/password/reset`, undefined, {
     params: { phone, otp, newPassword },
   });
-}
-
-export async function updateProfile(
-  userId: string,
-  request: UpdateProfileRequest,
-): Promise<UserResponse> {
-  if (env.useMocks) {
-    await mocks.mockDelay();
-    return { ...mocks.mockUser, ...request };
-  }
-  const { data } = await apiClient.patch<UserResponse>(`/api/v1/users/${userId}`, request);
-  return data;
 }

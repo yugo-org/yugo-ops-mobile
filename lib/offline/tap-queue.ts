@@ -47,7 +47,6 @@ interface TapQueueState {
   /** Load the persisted queue on app start. */
   load: () => Promise<void>;
   enqueue: (tap: Omit<QueuedTap, "queuedAt">) => Promise<void>;
-  remove: (clientTripUuid: string) => Promise<void>;
   /**
    * Record an offline tap-out: fills alightStopId on the passenger's queued
    * boarding. Returns false when no open boarding exists for that user.
@@ -70,12 +69,6 @@ export const useTapQueueStore = create<TapQueueState>((set, get) => ({
 
   enqueue: async (tap) => {
     const taps = [...get().taps, { ...tap, queuedAt: new Date().toISOString() }];
-    set({ taps });
-    await writeQueue(taps);
-  },
-
-  remove: async (clientTripUuid) => {
-    const taps = get().taps.filter((tap) => tap.clientTripUuid !== clientTripUuid);
     set({ taps });
     await writeQueue(taps);
   },

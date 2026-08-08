@@ -4,13 +4,9 @@ import * as mocks from "@/lib/api/mocks";
 import type {
   BatchSyncRequest,
   BatchSyncResponse,
-  EndTripRequest,
-  Page,
-  PageParams,
   StartTripRequest,
   TripDetailResponse,
   TripResponse,
-  TripStatus,
   TripUserResponse,
 } from "@/lib/api/types";
 
@@ -62,37 +58,6 @@ export async function tapPassenger(
   return data;
 }
 
-/** Tap-out: end the passenger's active trip and settle the fare. */
-export async function endPassengerTrip(
-  tripId: string,
-  passengerUserId: string,
-  request: EndTripRequest,
-): Promise<TripResponse> {
-  if (env.useMocks) {
-    await mocks.mockDelay();
-    return mocks.mockEndedPassengerTrip(tripId);
-  }
-  const { data } = await apiClient.post<TripResponse>(`${BASE}/${tripId}/end`, {
-    ...request,
-    passengerUserId,
-  });
-  return data;
-}
-
-/** Passenger trips on a vehicle (for the operator's taps-this-run view). */
-export async function getTrips(
-  params?: PageParams & { userId?: string; vehicleId?: string; status?: TripStatus },
-): Promise<Page<TripResponse>> {
-  if (env.useMocks) {
-    await mocks.mockDelay();
-    return mocks.mockPage([mocks.mockStartedPassengerTrip]);
-  }
-  const { data } = await apiClient.get<Page<TripResponse>>(BASE, {
-    params: { sort: "startedAt,desc", ...params },
-  });
-  return data;
-}
-
 /**
  * Passengers with an active (STARTED) trip on a vehicle. Used to show who is
  * on board and to resolve the tripId for a tap-out scan.
@@ -107,6 +72,10 @@ export async function getActiveVehiclePassengers(vehicleId: string): Promise<Tri
 }
 
 export async function getTrip(tripId: string): Promise<TripDetailResponse> {
+  if (env.useMocks) {
+    await mocks.mockDelay(300);
+    return mocks.mockTripDetail(tripId);
+  }
   const { data } = await apiClient.get<TripDetailResponse>(`${BASE}/${tripId}`);
   return data;
 }
