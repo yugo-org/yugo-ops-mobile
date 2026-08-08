@@ -43,6 +43,8 @@ const config: ExpoConfig = {
   },
   plugins: [
     "expo-router",
+    // Reader mode: adds the NFC permission and the reader intent handling.
+    "react-native-nfc-manager",
     "expo-secure-store",
     "expo-font",
     "expo-web-browser",
