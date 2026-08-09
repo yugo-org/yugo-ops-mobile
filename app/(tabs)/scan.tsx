@@ -279,8 +279,8 @@ export default function ScanScreen() {
               />
               <Text style={[styles.hintText, { color: colors.muted }]}>
                 {nfcReady
-                  ? "NFC ready — hold a passenger's phone to this one, or scan their code"
-                  : "Turn on NFC to accept taps. Scanning still works."}
+                  ? "Tap or scan — both work"
+                  : "Turn on NFC to accept taps"}
               </Text>
             </View>
           )}
