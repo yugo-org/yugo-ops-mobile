@@ -2,7 +2,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import * as Crypto from "expo-crypto";
 import * as Network from "expo-network";
 import { useCallback, useState } from "react";
-import * as tokenService from "@/lib/api/services/token.service";
 import * as tripService from "@/lib/api/services/trip.service";
 import { ApiError } from "@/lib/api/client";
 import { nearestStop } from "@/lib/geo";
@@ -69,13 +68,11 @@ export function useScan(context: ScanContext | null) {
           return await handleOffline(token, stop?.stopId);
         }
 
-        // A ticket carries its own owner (signed), so it needs no live QR validation —
-        // that's what lets the passenger be offline. A normal one-off QR still does.
-        const ticket = decodeHoldToken(token);
-        const passengerId = ticket ? "" : (await tokenService.validateQrToken(token)).userId;
-
-        // One tap: the backend decides entry vs exit and snaps the stop from GPS.
-        const result = await tripService.tapPassenger(passengerId, {
+        // Do not validate here. A one-off QR is single use, and validating burns its
+        // nonce — the tap itself would then be rejected as a replay of the scan that just
+        // happened. The backend validates the token and takes the passenger from it, so
+        // one scan is exactly one validation.
+        const result = await tripService.tapPassenger("", {
           routeId: context.routeId,
           method: "QR",
           lat: coords?.lat,
