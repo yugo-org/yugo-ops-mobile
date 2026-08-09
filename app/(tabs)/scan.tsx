@@ -265,6 +265,25 @@ export default function ScanScreen() {
       >
         <View style={styles.content}>
           {/* One tap — the backend detects entry vs exit automatically. */}
+          {/*
+            The reader runs in the background, so without this line there is no way to tell
+            whether tapping will work — the crew would just aim the camera and never know
+            NFC was an option.
+          */}
+          {nfcReader.NFC_SUPPORTED && (
+            <View style={styles.hintRow}>
+              <MaterialIcons
+                name={nfcReady ? "contactless" : "info-outline"}
+                size={18}
+                color={nfcReady ? colors.success : colors.muted}
+              />
+              <Text style={[styles.hintText, { color: colors.muted }]}>
+                {nfcReady
+                  ? "NFC ready — hold a passenger's phone to this one, or scan their code"
+                  : "Turn on NFC to accept taps. Scanning still works."}
+              </Text>
+            </View>
+          )}
           <View style={styles.hintRow}>
             <MaterialIcons name="contactless" size={18} color={colors.primary} />
             <Text style={[styles.hintText, { color: colors.muted }]}>
