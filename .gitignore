@@ -67,3 +67,6 @@ Thumbs.db
 
 # local env
 .env
+
+# local assistant context
+AGENTS.md
